@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="view_order_form" model="ir.ui.view">
+        <field name="name">sale.order.form (in pan_sign_sale)</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form" />
+        <field name="arch" type="xml">
+            <xpath expr="//button[@id='quotation_send']" position="after">
+                <button
+                    string="Send for signature"
+                    name="action_pan_sign_send"
+                    type="object"
+                    invisible="state == 'cancel'"
+                    groups="sign_oca.sign_oca_group_user"
+                />
+            </xpath>
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button
+                    name="action_pan_sign_view"
+                    type="object"
+                    class="oe_stat_button"
+                    icon="fa-pencil-square-o"
+                    invisible="pan_sign_request_count == 0"
+                    groups="sign_oca.sign_oca_group_user"
+                >
+                    <field name="pan_sign_request_count" widget="statinfo" string="Signatures" />
+                </button>
+            </xpath>
+        </field>
+    </record>
+</odoo>

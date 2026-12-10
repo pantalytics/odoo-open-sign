@@ -1,0 +1,205 @@
+import base64
+
+from odoo import api, fields, models
+from odoo.exceptions import UserError
+from odoo.tools.pdf import merge_pdf
+
+from ..models import pdf_pages
+
+ROLE_XMLIDS = [
+    f"pan_sign.sign_role_signer_{n}" for n in range(1, pdf_pages.MAX_SIGNERS + 1)
+]
+
+
+class PanSignSend(models.TransientModel):
+    _name = "pan.sign.send"
+    _description = "Send for signature"
+
+    res_model = fields.Char(required=True, readonly=True)
+    res_id = fields.Integer(required=True, readonly=True)
+    name = fields.Char(string="Document name", required=True)
+    source = fields.Selection(
+        [
+            ("report", "Print the record"),
+            ("attachment", "A PDF on the record"),
+            ("upload", "Upload a PDF"),
+        ],
+        string="Document",
+        required=True,
+        default="report",
+    )
+    report_id = fields.Many2one(
+        "ir.actions.report",
+        string="Report",
+        domain="[('model', '=', res_model), ('report_type', '=', 'qweb-pdf')]",
+    )
+    attachment_id = fields.Many2one(
+        "ir.attachment",
+        string="PDF",
+        domain="[('res_model', '=', res_model), ('res_id', '=', res_id), ('mimetype', '=', 'application/pdf')]",
+    )
+    upload = fields.Binary(string="File")
+    upload_name = fields.Char()
+    signer_ids = fields.One2many("pan.sign.send.signer", "wizard_id", string="Signers")
+    placement = fields.Selection(
+        [
+            ("page", "On a signature page added at the end"),
+            ("last_page", "At the bottom of the last page"),
+        ],
+        string="Where to sign",
+        required=True,
+        default="page",
+    )
+    message = fields.Html(sanitize=True)
+    reminder_days = fields.Integer(string="Remind every (days)", default=3)
+
+    @api.model
+    def default_get(self, fields_list):
+        values = super().default_get(fields_list)
+        model = self.env.context.get("active_model")
+        res_id = self.env.context.get("active_id")
+        if not model or not res_id:
+            return values
+        record = self.env[model].browse(res_id)
+        values.update(res_model=model, res_id=res_id, name=record.display_name)
+        if hasattr(record, "_pan_sign_default_report"):
+            values["report_id"] = record._pan_sign_default_report().id
+            partners = record._pan_sign_default_signers()
+            values["signer_ids"] = [
+                fields.Command.create({"partner_id": p.id, "sequence": i})
+                for i, p in enumerate(partners)
+            ]
+        if not values.get("report_id"):
+            values["source"] = "attachment"
+        return values
+
+    def _record(self):
+        return self.env[self.res_model].browse(self.res_id).exists()
+
+    def _pan_render_report(self):
+        content, kind = self.env["ir.actions.report"]._render_qweb_pdf(
+            self.report_id, [self.res_id]
+        )
+        if kind != "pdf":
+            raise UserError(
+                self.env._("This Odoo cannot print PDFs. Upload the PDF instead.")
+            )
+        return content
+
+    def _document_pdf(self):
+        self.ensure_one()
+        if self.source == "report":
+            if not self.report_id:
+                raise UserError(self.env._("Pick the report to send."))
+            return self._pan_render_report()
+        if self.source == "attachment":
+            if not self.attachment_id:
+                raise UserError(self.env._("Pick the PDF to send."))
+            return self.attachment_id.raw
+        if not self.upload:
+            raise UserError(self.env._("Upload the PDF to send."))
+        return base64.b64decode(self.upload)
+
+    def _signatory_data(self, pdf, roles):
+        fields_by_kind = {
+            "signature": self.env.ref("sign_oca.sign_field_signature"),
+            "name": self.env.ref("sign_oca.sign_field_name"),
+            "date": self.env.ref("pan_sign.sign_field_date"),
+        }
+        pages = pdf_pages.page_count(pdf)
+        data = {}
+        item_id = 1
+        for index, role in enumerate(roles):
+            if self.placement == "page":
+                layout = pdf_pages.page_layout(index)
+            else:
+                layout = pdf_pages.last_page_layout(index)
+            for kind in ("signature", "name", "date"):
+                field = fields_by_kind[kind]
+                data[str(item_id)] = dict(
+                    layout[kind],
+                    id=item_id,
+                    field_id=field.id,
+                    field_type=field.field_type,
+                    name=field.name,
+                    role_id=role.id,
+                    page=pages,
+                    required=True,
+                    value=False,
+                    default_value=field.default_value,
+                    placeholder=field.name,
+                    tabindex=item_id,
+                )
+                item_id += 1
+        return data
+
+    def action_send(self):
+        self.ensure_one()
+        signers = self.signer_ids.sorted("sequence")
+        if not signers:
+            raise UserError(self.env._("Add at least one signer."))
+        if len(signers) > pdf_pages.MAX_SIGNERS:
+            raise UserError(
+                self.env._(
+                    "At most %(max)s signers per document.", max=pdf_pages.MAX_SIGNERS
+                )
+            )
+        missing = signers.filtered(lambda s: not s.partner_id.email)
+        if missing:
+            raise UserError(
+                self.env._(
+                    "These signers have no email address: %(names)s",
+                    names=", ".join(missing.mapped("partner_id.display_name")),
+                )
+            )
+        record = self._record()
+        if not record:
+            raise UserError(self.env._("The record is gone."))
+        pdf = self._document_pdf()
+        if self.placement == "page":
+            labels = {
+                "heading": self.env._("Signatures"),
+                "intro": self.env._(
+                    "By signing, each signer agrees to the document above."
+                ),
+                "signature": self.env._("Signature"),
+                "name": self.env._("Name"),
+                "date": self.env._("Date"),
+            }
+            page = pdf_pages.signature_page(
+                self.name, signers.mapped("partner_id.name"), labels
+            )
+            pdf = merge_pdf([pdf, page])
+        original_hash = pdf_pages.sha256(pdf)
+        roles = [self.env.ref(xmlid) for xmlid in ROLE_XMLIDS[: len(signers)]]
+        request = self.env["sign.oca.request"].create(
+            {
+                "name": self.name,
+                "filename": f"{self.name}.pdf",
+                "data": base64.b64encode(pdf),
+                "record_ref": f"{record._name},{record.id}",
+                "pan_managed": True,
+                "pan_original_hash": original_hash,
+                "pan_reminder_days": self.reminder_days,
+                "signatory_data": self._signatory_data(pdf, roles),
+                "signer_ids": [
+                    fields.Command.create(
+                        {"partner_id": s.partner_id.id, "role_id": role.id}
+                    )
+                    for s, role in zip(signers, roles, strict=True)
+                ],
+            }
+        )
+        request.action_send(message=self.message or "")
+        return {"type": "ir.actions.act_window_close"}
+
+
+class PanSignSendSigner(models.TransientModel):
+    _name = "pan.sign.send.signer"
+    _description = "Signer to invite"
+    _order = "sequence, id"
+
+    wizard_id = fields.Many2one("pan.sign.send", required=True, ondelete="cascade")
+    sequence = fields.Integer(default=10)
+    partner_id = fields.Many2one("res.partner", string="Signer", required=True)
+    email = fields.Char(related="partner_id.email")

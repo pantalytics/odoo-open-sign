@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="ir_cron_sign_reminders" model="ir.cron">
+        <field name="name">Sign Pro: remind unsigned signers</field>
+        <field name="model_id" ref="sign_oca.model_sign_oca_request" />
+        <field name="state">code</field>
+        <field name="code">model._cron_pan_sign_reminders()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+        <field name="active" eval="True" />
+    </record>
+</odoo>

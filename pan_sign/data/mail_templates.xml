@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="mail_template_sign_invite" model="mail.template">
+        <field name="name">Sign Pro: invitation to sign</field>
+        <field name="model_id" ref="sign_oca.model_sign_oca_request_signer" />
+        <field name="subject">Please sign: {{ object.request_id.name }}</field>
+        <field name="lang">{{ object.partner_id.lang }}</field>
+        <field name="auto_delete" eval="False" />
+        <field name="body_html" type="html">
+<div style="margin: 0; padding: 0;">
+    <p>Hello <t t-out="object.partner_id.name or ''">Jane</t>,</p>
+    <p><t t-out="object.request_id.user_id.name or ''">Mitchell Admin</t> of <t t-out="object.request_id.company_id.name or ''">YourCompany</t> asks you to sign <strong t-out="object.request_id.name or ''">S00042</strong>.</p>
+    <div t-if="not is_html_empty(object.request_id.pan_message)" style="margin: 16px 0; padding: 8px 16px; background-color: #F4F5F7;">
+        <t t-out="object.request_id.pan_message">A note from the sender</t>
+    </div>
+    <p style="margin: 24px 0;">
+        <a t-att-href="object.get_base_url() + object.access_url" style="padding: 10px 18px; border-radius: 4px; background-color: #5b58d8; color: #ffffff; text-decoration: none;">Review and sign</a>
+    </p>
+    <p style="color: #6b7280; font-size: 12px;">This link is personal. Anyone who has it can sign in your name, so do not forward this mail.</p>
+</div>
+        </field>
+    </record>
+    <record id="mail_template_sign_reminder" model="mail.template">
+        <field name="name">Sign Pro: reminder</field>
+        <field name="model_id" ref="sign_oca.model_sign_oca_request_signer" />
+        <field name="subject">Reminder, please sign: {{ object.request_id.name }}</field>
+        <field name="lang">{{ object.partner_id.lang }}</field>
+        <field name="auto_delete" eval="False" />
+        <field name="body_html" type="html">
+<div style="margin: 0; padding: 0;">
+    <p>Hello <t t-out="object.partner_id.name or ''">Jane</t>,</p>
+    <p><strong t-out="object.request_id.name or ''">S00042</strong> from <t t-out="object.request_id.company_id.name or ''">YourCompany</t> is still waiting for your signature.</p>
+    <p style="margin: 24px 0;">
+        <a t-att-href="object.get_base_url() + object.access_url" style="padding: 10px 18px; border-radius: 4px; background-color: #5b58d8; color: #ffffff; text-decoration: none;">Review and sign</a>
+    </p>
+    <p style="color: #6b7280; font-size: 12px;">This link is personal. Anyone who has it can sign in your name, so do not forward this mail.</p>
+</div>
+        </field>
+    </record>
+    <record id="mail_template_sign_completed" model="mail.template">
+        <field name="name">Sign Pro: signed by everyone</field>
+        <field name="model_id" ref="sign_oca.model_sign_oca_request_signer" />
+        <field name="subject">Signed: {{ object.request_id.name }}</field>
+        <field name="lang">{{ object.partner_id.lang }}</field>
+        <field name="auto_delete" eval="False" />
+        <field name="body_html" type="html">
+<div style="margin: 0; padding: 0;">
+    <p>Hello <t t-out="object.partner_id.name or ''">Jane</t>,</p>
+    <p>Everyone has signed <strong t-out="object.request_id.name or ''">S00042</strong>. The signed copy is attached, with the audit trail on its last page.</p>
+</div>
+        </field>
+    </record>
+</odoo>

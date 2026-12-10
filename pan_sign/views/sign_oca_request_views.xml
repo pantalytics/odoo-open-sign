@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="sign_oca_request_form_view" model="ir.ui.view">
+        <field name="name">sign.oca.request.form (in pan_sign)</field>
+        <field name="model">sign.oca.request</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_request_form_view" />
+        <field name="arch" type="xml">
+            <xpath expr="//header/button[@name='cancel']" position="before">
+                <button
+                    string="Send reminder"
+                    type="object"
+                    name="action_pan_remind"
+                    invisible="not pan_managed or state != '0_sent'"
+                    groups="sign_oca.sign_oca_group_user"
+                />
+            </xpath>
+            <xpath expr="//field[@name='signer_ids']" position="after">
+                <group invisible="not pan_managed" string="Sign Pro">
+                    <group>
+                        <field name="pan_managed" invisible="1" />
+                        <field name="pan_reminder_days" readonly="state not in ('1_draft', '0_sent')" />
+                        <field name="pan_reminder_max" readonly="state not in ('1_draft', '0_sent')" />
+                        <field name="pan_reminder_count" />
+                        <field name="pan_last_sent" />
+                    </group>
+                    <group>
+                        <field name="pan_completed_on" />
+                        <field name="pan_signed_attachment_id" />
+                        <field name="pan_original_hash" />
+                        <field name="pan_signed_hash" />
+                    </group>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

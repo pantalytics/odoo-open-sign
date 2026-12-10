@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <template id="portal_sign_document_signed" inherit_id="sign_oca.portal_sign_document_signed">
+        <xpath expr="//div[hasclass('card-body')]" position="inside">
+            <p t-if="signer.request_id.pan_signed_attachment_id" class="mt-3 mb-0">
+                <a
+                    class="btn btn-primary o_pan_sign_download"
+                    t-attf-href="/pan_sign/signed/{{ signer.id }}/{{ signer.access_token }}"
+                >Download the signed document</a>
+            </p>
+        </xpath>
+    </template>
+</odoo>

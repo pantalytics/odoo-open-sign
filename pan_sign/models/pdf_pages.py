@@ -1,0 +1,170 @@
+"""PDF pieces Sign Pro adds to a document: the signature page and the audit trail.
+
+Both are drawn with reportlab, which Odoo already ships, so neither needs
+wkhtmltopdf. Positions handed to sign_oca are percentages of the page, top
+left origin, the way sign_oca stores them.
+"""
+
+import hashlib
+from io import BytesIO
+
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import mm
+from reportlab.pdfgen import canvas
+from reportlab.platypus import Paragraph, Table, TableStyle
+
+from odoo.tools.pdf import PdfReader
+
+# Where each signer's block sits on the signature page, in percent of the page.
+PAGE_BLOCK_TOP = 22.0
+PAGE_BLOCK_HEIGHT = 19.0
+MAX_SIGNERS = 4
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def page_count(pdf_bytes):
+    return len(PdfReader(BytesIO(pdf_bytes)).pages)
+
+
+def page_layout(index):
+    """The three fields of signer ``index`` on the signature page."""
+    top = PAGE_BLOCK_TOP + index * PAGE_BLOCK_HEIGHT
+    return {
+        "signature": {
+            "position_x": 10,
+            "position_y": top + 3,
+            "width": 40,
+            "height": 10,
+        },
+        "name": {"position_x": 56, "position_y": top + 3, "width": 34, "height": 4},
+        "date": {"position_x": 56, "position_y": top + 9, "width": 34, "height": 4},
+    }
+
+
+def last_page_layout(index):
+    """The three fields of signer ``index`` along the bottom of the last page."""
+    left = 4 + index * 24
+    return {
+        "signature": {"position_x": left, "position_y": 80, "width": 22, "height": 8},
+        "name": {"position_x": left, "position_y": 89, "width": 22, "height": 3},
+        "date": {"position_x": left, "position_y": 93, "width": 22, "height": 3},
+    }
+
+
+def signature_page(title, signers, labels):
+    """One A4 page with a labelled block per signer.
+
+    ``signers`` is a list of names; ``labels`` holds the translated words
+    (heading, intro, signature, name, date) so the page reads in the sender's
+    language.
+    """
+    width, height = A4
+    buf = BytesIO()
+    can = canvas.Canvas(buf, pagesize=A4)
+    can.setTitle(title)
+    can.setFont("Helvetica-Bold", 16)
+    can.drawString(20 * mm, height - 25 * mm, labels["heading"])
+    can.setFont("Helvetica", 10)
+    can.drawString(20 * mm, height - 33 * mm, title[:110])
+    can.setFillGray(0.4)
+    can.drawString(20 * mm, height - 40 * mm, labels["intro"][:120])
+    can.setFillGray(0)
+    for index, name in enumerate(signers):
+        layout = page_layout(index)
+        top_pt = height * (1 - (PAGE_BLOCK_TOP + index * PAGE_BLOCK_HEIGHT) / 100)
+        can.setFont("Helvetica-Bold", 11)
+        can.drawString(width * 0.10, top_pt - 4, name[:60])
+        can.setFont("Helvetica", 8)
+        can.setFillGray(0.4)
+        for key in ("signature", "name", "date"):
+            box = layout[key]
+            x = width * box["position_x"] / 100
+            y_bottom = height * (1 - (box["position_y"] + box["height"]) / 100)
+            can.line(x, y_bottom - 1, x + width * box["width"] / 100, y_bottom - 1)
+            can.drawString(x, y_bottom - 10, labels[key])
+        can.setFillGray(0)
+    can.showPage()
+    can.save()
+    return buf.getvalue()
+
+
+def audit_trail_page(heading, facts, signers, events, labels):
+    """The audit trail, appended after the signed document.
+
+    ``facts`` is a list of (label, value) about the request, ``signers`` a list
+    of rows (name, email, signed on, IP, user agent) and ``events`` a list of
+    rows (date, event, who, IP). Values are escaped here.
+    """
+    buf = BytesIO()
+    can = canvas.Canvas(buf, pagesize=A4)
+    width, height = A4
+    margin = 15 * mm
+    usable = width - 2 * margin
+    small = ParagraphStyle("pan_small", fontName="Helvetica", fontSize=7, leading=9)
+    bold = ParagraphStyle("pan_bold", parent=small, fontName="Helvetica-Bold")
+
+    def para(text, style=small):
+        text = str(text or "")
+        text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        return Paragraph(text, style)
+
+    style = TableStyle(
+        [
+            ("GRID", (0, 0), (-1, -1), 0.3, (0.75, 0.75, 0.75)),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("BACKGROUND", (0, 0), (-1, 0), (0.94, 0.94, 0.94)),
+        ]
+    )
+    y = height - margin
+
+    def new_page():
+        can.showPage()
+        return height - margin
+
+    def draw(flowable, y):
+        _w, h = flowable.wrap(usable, height)
+        if y - h < margin:
+            y = new_page()
+        flowable.drawOn(can, margin, y - h)
+        return y - h - 6 * mm
+
+    can.setFont("Helvetica-Bold", 15)
+    can.drawString(margin, y - 12, heading)
+    y -= 22
+    fact_table = Table(
+        [[para(k, bold), para(v)] for k, v in facts],
+        colWidths=[usable * 0.28, usable * 0.72],
+    )
+    fact_table.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]))
+    y = draw(fact_table, y)
+
+    signer_rows = [[para(h, bold) for h in labels["signer_header"]]]
+    signer_rows += [[para(c) for c in row] for row in signers]
+    signer_table = Table(
+        signer_rows,
+        colWidths=[usable * f for f in (0.18, 0.22, 0.18, 0.12, 0.30)],
+        repeatRows=1,
+    )
+    signer_table.setStyle(style)
+    y = draw(signer_table, y)
+
+    header = [para(h, bold) for h in labels["event_header"]]
+    rows = [[para(c) for c in row] for row in events]
+    # A long log does not fit on one page: draw it in chunks that each do.
+    for start in range(0, max(len(rows), 1), 30):
+        event_table = Table(
+            [header] + rows[start : start + 30],
+            colWidths=[usable * f for f in (0.22, 0.2, 0.38, 0.2)],
+        )
+        event_table.setStyle(style)
+        y = draw(event_table, y)
+    can.setFont("Helvetica", 7)
+    can.setFillGray(0.4)
+    can.drawString(margin, margin / 2, labels["footer"][:160])
+    can.showPage()
+    can.save()
+    return buf.getvalue()
