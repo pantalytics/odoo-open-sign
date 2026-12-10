@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="pan_sign_send_form" model="ir.ui.view">
+        <field name="name">pan.sign.send.form</field>
+        <field name="model">pan.sign.send</field>
+        <field name="arch" type="xml">
+            <form string="Send for signature">
+                <field name="res_model" invisible="1" />
+                <field name="res_id" invisible="1" />
+                <group>
+                    <field name="name" />
+                    <field name="source" widget="radio" />
+                    <field name="report_id" invisible="source != 'report'" required="source == 'report'" options="{'no_create': True}" />
+                    <field name="attachment_id" invisible="source != 'attachment'" required="source == 'attachment'" options="{'no_create': True}" />
+                    <field name="upload" filename="upload_name" invisible="source != 'upload'" required="source == 'upload'" />
+                    <field name="upload_name" invisible="1" />
+                    <field name="placement" widget="radio" />
+                </group>
+                <field name="signer_ids">
+                    <list editable="bottom">
+                        <field name="sequence" widget="handle" />
+                        <field name="partner_id" />
+                        <field name="email" />
+                    </list>
+                </field>
+                <group>
+                    <field name="message" placeholder="A note for the signers (optional)" />
+                    <field name="reminder_days" />
+                </group>
+                <footer>
+                    <button string="Send" name="action_send" type="object" class="btn-primary" data-hotkey="q" />
+                    <button string="Discard" special="cancel" data-hotkey="x" />
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

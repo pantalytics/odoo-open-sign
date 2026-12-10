@@ -1,0 +1,73 @@
+from odoo import fields, models
+
+
+class PanSignMixin(models.AbstractModel):
+    """Inherit this on any model to send its records for signature.
+
+    It gives the record a count of its signature requests, an action that
+    opens the send wizard and one that lists the requests. A bridge module
+    (``pan_sign_sale`` for quotations) adds the buttons to the form.
+    """
+
+    _name = "pan.sign.mixin"
+    _description = "Send for signature"
+
+    pan_sign_request_count = fields.Integer(
+        string="Signatures", compute="_compute_pan_sign_request_count"
+    )
+
+    def _pan_sign_requests(self):
+        self.ensure_one()
+        return (
+            self.env["sign.oca.request"]
+            .with_context(active_test=False)
+            .search([("record_ref", "=", f"{self._name},{self.id}")])
+        )
+
+    def _compute_pan_sign_request_count(self):
+        for record in self:
+            record.pan_sign_request_count = (
+                len(record._pan_sign_requests()) if record.id else 0
+            )
+
+    def _pan_sign_default_report(self):
+        """The report sent for signature when the sender picks nothing else."""
+        return self.env["ir.actions.report"].search(
+            [
+                ("model", "=", self._name),
+                ("report_type", "=", "qweb-pdf"),
+                ("binding_model_id", "!=", False),
+            ],
+            limit=1,
+        )
+
+    def _pan_sign_default_signers(self):
+        self.ensure_one()
+        partner = self["partner_id"] if "partner_id" in self._fields else False
+        return partner or self.env["res.partner"]
+
+    def action_pan_sign_send(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": self.env._("Send for signature"),
+            "res_model": "pan.sign.send",
+            "view_mode": "form",
+            "target": "new",
+            "context": {"active_model": self._name, "active_id": self.id},
+        }
+
+    def action_pan_sign_view(self):
+        self.ensure_one()
+        requests = self._pan_sign_requests()
+        action = {
+            "type": "ir.actions.act_window",
+            "name": self.env._("Signatures"),
+            "res_model": "sign.oca.request",
+            "domain": [("id", "in", requests.ids)],
+            "view_mode": "list,form",
+            "context": {"create": False},
+        }
+        if len(requests) == 1:
+            action.update(view_mode="form", res_id=requests.id)
+        return action

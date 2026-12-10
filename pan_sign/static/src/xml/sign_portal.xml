@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <!-- Say what is being signed, for whom and as whom, instead of a generic line. -->
+    <t t-inherit="sign_oca.SignOcaPdfPortal" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o_oca_sign_portal_info')]" position="replace">
+            <div
+                class="o_oca_sign_portal_info o_pan_sign_info d-flex flex-column justify-content-center align-items-center text-center"
+                style="width: 100%; height: 100%"
+            >
+                <t t-if="info and info.pan_sign">
+                    <div class="fw-bold" t-esc="info.pan_sign.document" />
+                    <div class="small text-muted">
+                        From <t t-esc="info.pan_sign.requested_by" />, <t
+                            t-esc="info.pan_sign.company"
+                        />. You sign as <t t-esc="info.pan_sign.signer" />.
+                    </div>
+                </t>
+                <t t-else="">Please review and act on this document</t>
+            </div>
+        </xpath>
+    </t>
+</templates>

@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_pan_sign_send,pan.sign.send,model_pan_sign_send,sign_oca.sign_oca_group_user,1,1,1,1
+access_pan_sign_send_signer,pan.sign.send.signer,model_pan_sign_send_signer,sign_oca.sign_oca_group_user,1,1,1,1

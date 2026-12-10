@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <!-- Filled with the day of signing: the signer's browser shows it, the server writes it. -->
+    <record id="sign_field_date" model="sign.oca.field">
+        <field name="name">Date</field>
+        <field name="field_type">text</field>
+        <field name="default_value">pan_date</field>
+    </record>
+    <!-- sign_oca keeps a signer's fields apart by role, so each signer gets one of these. -->
+    <record id="sign_role_signer_1" model="sign.oca.role">
+        <field name="name">Signer 1</field>
+    </record>
+    <record id="sign_role_signer_2" model="sign.oca.role">
+        <field name="name">Signer 2</field>
+    </record>
+    <record id="sign_role_signer_3" model="sign.oca.role">
+        <field name="name">Signer 3</field>
+    </record>
+    <record id="sign_role_signer_4" model="sign.oca.role">
+        <field name="name">Signer 4</field>
+    </record>
+</odoo>
