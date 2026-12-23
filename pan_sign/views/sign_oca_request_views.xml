@@ -14,8 +14,33 @@
                     groups="sign_oca.sign_oca_group_user"
                 />
             </xpath>
+            <xpath expr="//button[@name='configure']" position="attributes">
+                <attribute name="string">Place Fields</attribute>
+            </xpath>
+            <xpath expr="//button[@name='cancel']" position="attributes">
+                <attribute name="invisible">state not in ('0_sent', '1_draft')</attribute>
+            </xpath>
+            <xpath expr="//field[@name='data']" position="attributes">
+                <attribute name="string">Document</attribute>
+            </xpath>
+            <xpath expr="//sheet" position="before">
+                <div class="alert alert-info mb-0" role="status" invisible="not pan_imported">
+                    <field name="pan_imported" invisible="1" />
+                    This request was made in the Sign app used before.
+                    <span invisible="state != '2_signed'">The signed document and its certificate are in the attachments, as they were.</span>
+                    <span invisible="state != '1_draft'">It was still waiting for signatures. Nothing was sent again: press Send to ask for them.</span>
+                </div>
+            </xpath>
+            <xpath expr="//field[@name='record_ref']" position="after">
+                <field name="pan_tag_ids" widget="many2many_tags" options="{'color_field': 'color'}" />
+                <field name="pan_valid_until" readonly="state not in ('1_draft', '0_sent')" />
+            </xpath>
+            <xpath expr="//field[@name='signer_ids']/list" position="inside">
+                <field name="pan_email" optional="hide" />
+                <field name="pan_identified_by" optional="hide" />
+            </xpath>
             <xpath expr="//field[@name='signer_ids']" position="after">
-                <group invisible="not pan_managed" string="Sign Pro">
+                <group invisible="not pan_managed" string="Sending">
                     <group>
                         <field name="pan_managed" invisible="1" />
                         <field name="pan_reminder_days" readonly="state not in ('1_draft', '0_sent')" />
@@ -31,6 +56,43 @@
                     </group>
                 </group>
             </xpath>
+        </field>
+    </record>
+
+    <record id="sign_oca_request_kanban_view" model="ir.ui.view">
+        <field name="name">sign.oca.request.kanban (in pan_sign)</field>
+        <field name="model">sign.oca.request</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_request_kanban_view" />
+        <field name="arch" type="xml">
+            <kanban position="attributes">
+                <attribute name="create">false</attribute>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="sign_oca_request_search_view" model="ir.ui.view">
+        <field name="name">sign.oca.request.search (in pan_sign)</field>
+        <field name="model">sign.oca.request</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_request_search_view" />
+        <field name="arch" type="xml">
+            <field name="template_id" position="after">
+                <field name="pan_tag_ids" />
+            </field>
+        </field>
+    </record>
+
+    <record id="sign_oca_request_log_tree_view" model="ir.ui.view">
+        <field name="name">sign.oca.request.log.list (in pan_sign)</field>
+        <field name="model">sign.oca.request.log</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_request_log_tree_view" />
+        <field name="arch" type="xml">
+            <field name="signer_id" position="after">
+                <field name="ip" />
+                <field name="pan_user_agent" optional="hide" />
+                <field name="pan_latitude" optional="hide" />
+                <field name="pan_longitude" optional="hide" />
+                <field name="pan_hash" optional="hide" />
+            </field>
         </field>
     </record>
 </odoo>

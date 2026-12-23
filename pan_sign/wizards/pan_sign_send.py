@@ -15,8 +15,8 @@ class PanSignSend(models.TransientModel):
     _name = "pan.sign.send"
     _description = "Send for signature"
 
-    res_model = fields.Char(required=True, readonly=True)
-    res_id = fields.Integer(required=True, readonly=True)
+    res_model = fields.Char(readonly=True)
+    res_id = fields.Integer(readonly=True)
     name = fields.Char(string="Document name", required=True)
     source = fields.Selection(
         [
@@ -45,12 +45,16 @@ class PanSignSend(models.TransientModel):
         [
             ("page", "On a signature page added at the end"),
             ("last_page", "At the bottom of the last page"),
+            ("manual", "I place the fields myself, then send"),
         ],
         string="Where to sign",
         required=True,
         default="page",
     )
     message = fields.Html(sanitize=True)
+    valid_until = fields.Date(
+        string="Valid until", help="Nobody can sign after this day."
+    )
     reminder_days = fields.Integer(string="Remind every (days)", default=3)
 
     @api.model
@@ -58,8 +62,8 @@ class PanSignSend(models.TransientModel):
         values = super().default_get(fields_list)
         model = self.env.context.get("active_model")
         res_id = self.env.context.get("active_id")
-        if not model or not res_id:
-            return values
+        if not model or not res_id or self.env.context.get("pan_sign_no_record"):
+            return dict(values, source="upload")
         record = self.env[model].browse(res_id)
         values.update(res_model=model, res_id=res_id, name=record.display_name)
         if hasattr(record, "_pan_sign_default_report"):
@@ -74,7 +78,17 @@ class PanSignSend(models.TransientModel):
         return values
 
     def _record(self):
-        return self.env[self.res_model].browse(self.res_id).exists()
+        if not self.res_model:
+            return None
+        record = self.env[self.res_model].browse(self.res_id).exists()
+        if not record:
+            raise UserError(self.env._("The record is gone."))
+        return record
+
+    @api.onchange("upload_name")
+    def _onchange_upload_name(self):
+        if self.upload_name and not self.name:
+            self.name = self.upload_name.removesuffix(".pdf")
 
     def _pan_render_report(self):
         content, kind = self.env["ir.actions.report"]._render_qweb_pdf(
@@ -106,6 +120,8 @@ class PanSignSend(models.TransientModel):
             "name": self.env.ref("sign_oca.sign_field_name"),
             "date": self.env.ref("pan_sign.sign_field_date"),
         }
+        if self.placement == "manual":
+            return {}
         pages = pdf_pages.page_count(pdf)
         data = {}
         item_id = 1
@@ -153,8 +169,6 @@ class PanSignSend(models.TransientModel):
                 )
             )
         record = self._record()
-        if not record:
-            raise UserError(self.env._("The record is gone."))
         pdf = self._document_pdf()
         if self.placement == "page":
             labels = {
@@ -177,7 +191,9 @@ class PanSignSend(models.TransientModel):
                 "name": self.name,
                 "filename": f"{self.name}.pdf",
                 "data": base64.b64encode(pdf),
-                "record_ref": f"{record._name},{record.id}",
+                "record_ref": f"{record._name},{record.id}" if record else False,
+                "pan_message": self.message,
+                "pan_valid_until": self.valid_until,
                 "pan_managed": True,
                 "pan_original_hash": original_hash,
                 "pan_reminder_days": self.reminder_days,
@@ -190,7 +206,11 @@ class PanSignSend(models.TransientModel):
                 ],
             }
         )
+        if self.placement == "manual":
+            return request.get_formview_action()
         request.action_send(message=self.message or "")
+        if not record:
+            return request.get_formview_action()
         return {"type": "ir.actions.act_window_close"}
 
 

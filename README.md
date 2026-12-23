@@ -30,6 +30,28 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
 - **Signed PDF with audit trail on the record.** As an attachment and in
   the chatter, and mailed to every signer.
 
+- **Send a document without a record.** Sign > Send a document: a PDF, the
+  signers, and either the standard place for the fields or your own.
+- **Templates by the people who use them.** A Sign user makes templates and
+  places the fields; only the responsible (or a Sign manager) changes one. A
+  template can be for some people or groups only, and carries tags, a message
+  and for how many days a request made from it is valid.
+- **Valid until.** After that day nobody can sign, and the request is
+  cancelled with a line in its log.
+- **Who gets the PDF.** The signers of a request, and users who may read it.
+
+## Not there yet
+
+- A signer cannot refuse from the signing page; the sender cancels.
+- Signers are asked all at once, not one after the other.
+- No proof of identity by SMS or itsme.
+- No fields to choose from a list, no radio buttons, no stamp.
+- No public link that anyone can sign.
+- One PDF per template and per request.
+- No sending to many people at once.
+- Colleagues in the same company contact as a follower see that request too
+  (`sign_oca`'s own rule).
+
 ## Built on OCA `sign_oca`, and what we add
 
 `sign_oca` (OCA/sign, branch 19.0, AGPL-3) does the core: templates, the

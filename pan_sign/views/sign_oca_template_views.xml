@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="sign_oca_template_form_view" model="ir.ui.view">
+        <field name="name">sign.oca.template.form (in pan_sign)</field>
+        <field name="model">sign.oca.template</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_template_form_view" />
+        <field name="arch" type="xml">
+            <button name="configure" position="attributes">
+                <attribute name="groups">sign_oca.sign_oca_group_user</attribute>
+                <attribute name="invisible">not pan_can_edit</attribute>
+                <attribute name="string">Place Fields</attribute>
+            </button>
+            <field name="data" position="attributes">
+                <attribute name="string">Document</attribute>
+            </field>
+            <field name="ask_location" position="after">
+                <field name="pan_user_id" widget="many2one_avatar_user" />
+                <field name="pan_tag_ids" widget="many2many_tags" options="{'color_field': 'color'}" />
+                <field name="pan_valid_days" />
+                <field name="pan_user_ids" widget="many2many_avatar_user" placeholder="Everyone who uses Sign" />
+                <field name="pan_group_ids" widget="many2many_tags" groups="sign_oca.sign_oca_group_admin" />
+            </field>
+            <page name="items" position="after">
+                <page name="pan_message" string="Message">
+                    <field name="pan_message" placeholder="A note for the signers (optional)" />
+                </page>
+            </page>
+        </field>
+    </record>
+
+    <record id="sign_oca_template_kanban_view" model="ir.ui.view">
+        <field name="name">sign.oca.template.kanban (in pan_sign)</field>
+        <field name="model">sign.oca.template</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_template_kanban_view" />
+        <field name="arch" type="xml">
+            <xpath expr="//templates" position="before">
+                <field name="pan_can_edit" />
+            </xpath>
+            <xpath expr="//button[@name='configure']" position="replace">
+                <button name="configure" type="object" class="btn btn-secondary btn-sm me-2" invisible="not pan_can_edit">Place Fields</button>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="sign_oca_template_search_view" model="ir.ui.view">
+        <field name="name">sign.oca.template.search (in pan_sign)</field>
+        <field name="model">sign.oca.template</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_template_search_view" />
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="pan_tag_ids" />
+                <field name="pan_user_id" />
+                <filter name="pan_mine" string="My Templates" domain="[('pan_user_id', '=', uid)]" />
+                <separator />
+                <filter name="pan_archived" string="Archived" domain="[('active', '=', False)]" />
+            </field>
+        </field>
+    </record>
+
+    <record id="sign_oca.sign_oca_template_generate_act_window" model="ir.actions.act_window">
+        <field name="name">Send for Signature</field>
+    </record>
+    <record id="sign_oca_template_generate_form_view" model="ir.ui.view">
+        <field name="name">sign.oca.template.generate.form (in pan_sign)</field>
+        <field name="model">sign.oca.template.generate</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_template_generate_form_view" />
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='signer_ids']/list/field[@name='partner_id']" position="attributes">
+                <attribute name="string">Signer</attribute>
+            </xpath>
+            <button name="generate" position="attributes">
+                <attribute name="string">Send</attribute>
+                <attribute name="invisible">sign_now</attribute>
+            </button>
+            <button name="generate" position="after">
+                <button name="generate" string="Sign" class="btn-primary" type="object" invisible="not sign_now" />
+            </button>
+        </field>
+    </record>
+
+    <record id="pan_sign_tag_list" model="ir.ui.view">
+        <field name="name">pan.sign.tag.list</field>
+        <field name="model">pan.sign.tag</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="name" />
+                <field name="color" widget="color_picker" />
+            </list>
+        </field>
+    </record>
+    <record id="pan_sign_tag_action" model="ir.actions.act_window">
+        <field name="name">Tags</field>
+        <field name="res_model">pan.sign.tag</field>
+        <field name="view_mode">list</field>
+    </record>
+    <menuitem
+        id="pan_sign_tag_menu"
+        name="Tags"
+        parent="sign_oca.sign_oca_settings_menu"
+        action="pan_sign_tag_action"
+        sequence="30"
+    />
+</odoo>

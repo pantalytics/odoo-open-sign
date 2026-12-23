@@ -4,7 +4,7 @@ from datetime import timedelta
 from markupsafe import Markup
 
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 from odoo.http import request as http_request
 from odoo.tools import format_date
 from odoo.tools.pdf import merge_pdf
@@ -44,6 +44,17 @@ class SignOcaRequest(models.Model):
     pan_completed_on = fields.Datetime(string="Completed on", copy=False, readonly=True)
     pan_signed_attachment_id = fields.Many2one(
         "ir.attachment", string="Signed document", copy=False, readonly=True
+    )
+    pan_valid_until = fields.Date(
+        string="Valid until",
+        help="Nobody can sign after this day, and the request is cancelled.",
+    )
+    pan_tag_ids = fields.Many2many("pan.sign.tag", string="Tags")
+    pan_imported = fields.Boolean(
+        string="Made in the Sign app used before",
+        copy=False,
+        readonly=True,
+        help="The log and the signed document were made there and came along as they were.",
     )
 
     # -- source record ---------------------------------------------------
@@ -87,6 +98,9 @@ class SignOcaRequest(models.Model):
                 attachment_ids=attachment_ids or [],
             )
 
+    def add_item(self, item_vals):
+        return super().add_item({"required": True, **item_vals})
+
     def action_send(self, sign_now=False, message=""):
         managed = self.filtered("pan_managed")
         for record in self - managed:
@@ -98,6 +112,10 @@ class SignOcaRequest(models.Model):
                 continue
             if not record.signer_ids:
                 raise ValidationError(self.env._("Add at least one signer first."))
+            if not record.signatory_data:
+                raise ValidationError(
+                    self.env._("Place at least one field on the document first.")
+                )
             record._set_action_log("validate")
             vals = {"state": "0_sent", "pan_last_sent": fields.Datetime.now()}
             if message:
@@ -151,16 +169,25 @@ class SignOcaRequest(models.Model):
 
     @api.model
     def _cron_pan_sign_reminders(self):
-        now = fields.Datetime.now()
+        now, today = fields.Datetime.now(), fields.Date.context_today(self)
         due = self.search(
             [
                 ("pan_managed", "=", True),
                 ("state", "=", "0_sent"),
+                "|",
                 ("pan_reminder_days", ">", 0),
+                ("pan_valid_until", "!=", False),
             ]
         )
         for record in due:
-            if record.pan_reminder_count >= record.pan_reminder_max:
+            if record.pan_valid_until and record.pan_valid_until < today:
+                record.state = "3_cancel"
+                record._set_action_log("pan_expired")
+                continue
+            if (
+                not record.pan_reminder_days
+                or record.pan_reminder_count >= record.pan_reminder_max
+            ):
                 continue
             if (
                 record.pan_last_sent
@@ -300,6 +327,19 @@ class SignOcaRequest(models.Model):
 class SignOcaRequestSigner(models.Model):
     _inherit = "sign.oca.request.signer"
 
+    pan_email = fields.Char(
+        string="Email when signed",
+        readonly=True,
+        copy=False,
+        help="The address the invitation went to.",
+    )
+    pan_identified_by = fields.Char(
+        string="Identified by",
+        readonly=True,
+        copy=False,
+        help="What the signer showed next to the link, such as a code by SMS.",
+    )
+
     def get_info(self, access_token=False):
         info = super().get_info(access_token=access_token)
         request = self.request_id
@@ -317,7 +357,11 @@ class SignOcaRequestSigner(models.Model):
     def action_sign(self, items, access_token=False, latitude=False, longitude=False):
         self.ensure_one()
         request = self.request_id
+        until = request.pan_valid_until
+        if until and until < fields.Date.context_today(self):
+            raise UserError(self.env._("This request could be signed until %s.", until))
         if request.pan_managed:
+            self.sudo().pan_email = self.partner_id.email
             items = self._pan_clean_items(items)
         result = super().action_sign(
             items, access_token=access_token, latitude=latitude, longitude=longitude
@@ -354,10 +398,27 @@ class SignOcaRequestLog(models.Model):
         selection_add=[
             ("pan_reminder", "Reminder sent"),
             ("pan_completed", "Completed"),
+            ("pan_saved", "Filled in"),
+            ("pan_changed", "Changed"),
+            ("pan_refused", "Refused"),
+            ("pan_expired", "Expired"),
         ],
-        ondelete={"pan_reminder": "cascade", "pan_completed": "cascade"},
+        ondelete={
+            "pan_reminder": "cascade",
+            "pan_completed": "cascade",
+            "pan_saved": "cascade",
+            "pan_changed": "cascade",
+            "pan_refused": "cascade",
+            "pan_expired": "cascade",
+        },
     )
     pan_user_agent = fields.Char(string="Browser")
+    pan_latitude = fields.Float(string="Latitude", digits=(10, 7))
+    pan_longitude = fields.Float(string="Longitude", digits=(10, 7))
+    pan_hash = fields.Char(
+        string="Hash",
+        help="The hash the Sign app used before kept with this event.",
+    )
 
     @api.model_create_multi
     def create(self, vals_list):
