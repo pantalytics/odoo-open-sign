@@ -159,6 +159,8 @@ one.
 - **Upgrading.** Roles, the Date field, mail templates, the cron and the menus
   are yours after the first install: an upgrade does not change what you
   changed and does not bring back what you deleted.
+  Coming from 19.0.1.0.0, the first reminder of a request that is still open has
+  a new link, and the link in the earlier mail stops working.
 - **Uninstalling.** Export the signed documents first (Signed PDF on each
   request). The fields of this module go with it: the signed copy kept with
   the request, the hashes and the addresses in the log. What stays: the signed
