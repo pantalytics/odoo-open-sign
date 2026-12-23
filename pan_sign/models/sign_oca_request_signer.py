@@ -6,6 +6,7 @@ from PIL import Image, ImageOps
 from reportlab.platypus import Paragraph
 
 from odoo import api, fields, models
+from odoo.addons.sign_oca.models import sign_oca_request
 from odoo.exceptions import AccessError, UserError
 from odoo.orm.models import NO_ACCESS
 from odoo.tools import format_date
@@ -289,11 +290,11 @@ class SignOcaRequestSigner(models.Model):
         size = self._pan_font_size(item, box, value)
         if not size:
             raise self._pan_too_long(value)
-        # Printed as the signer typed it.
+        # Printed as the signer typed it, whichever version of sign_oca is here.
+        if not hasattr(sign_oca_request, "escape"):
+            item = dict(item, value=escape(str(value)))
         signer = self.with_context(pan_font_size=size)
-        return super(SignOcaRequestSigner, signer)._get_pdf_page_text(
-            dict(item, value=escape(str(value))), box
-        )
+        return super(SignOcaRequestSigner, signer)._get_pdf_page_text(item, box)
 
     def _pan_too_long(self, text):
         return UserError(
@@ -306,7 +307,8 @@ class SignOcaRequestSigner(models.Model):
         height = item["height"] / 100 * float(box.height)
         for size in FONT_SIZES:
             style = self.with_context(pan_font_size=size)._getParagraphStyle()
-            paragraph = Paragraph(escape(str(text)), style=style)
+            printed = escape(str(text)).replace("\n", "<br/>")
+            paragraph = Paragraph(printed, style=style)
             if width > size and paragraph.wrap(width, height)[1] <= height:
                 return size
         return False
