@@ -160,4 +160,6 @@
         <field name="model_id" ref="sign_oca.model_sign_oca_request_log" />
         <field name="domain_force">[('request_id.company_id', 'in', company_ids)]</field>
     </record>
+    <!-- What sign_oca itself opens to its users is closed: see models/ir_rule.py. -->
+    <function model="ir.rule" name="_pan_sign_only_ours" />
 </odoo>

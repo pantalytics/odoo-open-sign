@@ -102,6 +102,29 @@ class TestRights(RightsCase, TransactionCase):
             Log.with_user(self.ann).search([("request_id", "=", self.request.id)])
         )
 
+    def test_a_rule_that_sign_oca_brings_later_opens_nothing(self):
+        rule = self.env["ir.rule"].create(
+            {
+                "name": "Everybody reads",
+                "model_id": self.env["ir.model"]._get_id("sign.oca.request"),
+                "domain_force": "[(1, '=', 1)]",
+                "groups": [(4, self.env.ref("base.group_user").id)],
+            }
+        )
+        self.env["ir.model.data"].create(
+            {
+                "module": "sign_oca",
+                "name": "a_later_rule",
+                "model": "ir.rule",
+                "res_id": rule.id,
+            }
+        )
+        Request = self.env["sign.oca.request"].with_user(self.bob)
+        mine = [("id", "=", self.request.id)]
+        self.assertTrue(Request.search(mine))
+        self.env["ir.rule"]._pan_sign_only_ours()
+        self.assertFalse(Request.search(mine))
+
     def test_a_draft_is_not_shown_to_its_signer(self):
         draft = self.request.copy({"signer_ids": [(5, 0, 0)]})
         draft.signer_ids = [
