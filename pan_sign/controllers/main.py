@@ -121,7 +121,7 @@ class PanPortalSign(PortalSign):
     def get_sign_oca_sign_access(self, signer_id, access_token, items, **kwargs):
         """The page was open while a reminder went out with a new link: say so."""
         try:
-            self._document_check_access(
+            signer = self._document_check_access(
                 "sign.oca.request.signer", signer_id, access_token
             )
         except (AccessError, MissingError) as error:
@@ -130,6 +130,10 @@ class PanPortalSign(PortalSign):
                     "This link does not work any more, so nothing was signed. Open the link in the last mail you got about this document."
                 )
             ) from error
+        if not signer._pan_is_open():
+            # Signed in another tab or with the answer lost on the way, cancelled,
+            # expired: the page of the link says which.
+            return {"type": "ir.actions.act_url", "url": signer.access_url}
         return super().get_sign_oca_sign_access(
             signer_id, access_token, items, **kwargs
         )

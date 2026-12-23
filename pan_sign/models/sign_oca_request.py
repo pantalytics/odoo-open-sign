@@ -24,6 +24,7 @@ STATUS_FIELDS = {
     "pan_original_hash",
     "pan_original_pdf",
     "pan_posts_on_record",
+    "pan_record_digest",
     "pan_reminder_count",
     "pan_signed_attachment_id",
     "pan_signed_hash",
@@ -38,6 +39,7 @@ CONTENT_FIELDS = {
     "data",
     "filename",
     "name",
+    "pan_in_order",
     "pan_managed",
     "record_ref",
     "signatory_data",
@@ -45,6 +47,10 @@ CONTENT_FIELDS = {
     "template_id",
     "user_id",
 }
+
+
+def _name(record, field):
+    return record._fields[field]._description_string(record.env)
 
 
 class SignOcaRequest(models.Model):
@@ -62,6 +68,15 @@ class SignOcaRequest(models.Model):
         help="Whether the sender may post on the record. If not, the messages and the signed PDF stay on this request.",
     )
     pan_message = fields.Html(string="Message", sanitize=True)
+    pan_in_order = fields.Boolean(
+        string="Signing order",
+        help="Each signer is asked once the one before has signed. Off: everyone at once.",
+    )
+    pan_record_digest = fields.Char(
+        copy=False,
+        readonly=True,
+        help="What the record said when it was printed for this request.",
+    )
     pan_original_hash = fields.Char(
         string="Original document SHA-256", copy=False, readonly=True
     )
@@ -114,6 +129,7 @@ class SignOcaRequest(models.Model):
 
     pan_can_edit = fields.Boolean(compute="_compute_pan_can_edit")
     pan_refusal = fields.Char(compute="_compute_pan_refusal", string="Refused by")
+    pan_altered = fields.Char(compute="_compute_pan_altered", string="Altered")
 
     @api.depends_context("uid")
     @api.depends("user_id")
@@ -127,6 +143,37 @@ class SignOcaRequest(models.Model):
             refused = record.sudo().signer_ids.filtered("pan_refused_on")[:1]
             parts = [refused.partner_id.name, refused.pan_refuse_reason]
             record.pan_refusal = ": ".join(p for p in parts if p) or False
+
+    @api.depends("state", "data", "pan_original_pdf", "pan_signed_pdf")
+    def _compute_pan_altered(self):
+        """The files that are not what they were when they were hashed: changed in the
+        database or on the disk, because Odoo itself does not let anyone."""
+        for record in self:
+            record.pan_altered = ", ".join(record._pan_altered_files()) or False
+
+    def _pan_altered_files(self):
+        self.ensure_one()
+        request = self.sudo().with_context(bin_size=False)
+        files = [
+            (
+                _name(request, "pan_original_pdf"),
+                "pan_original_pdf",
+                "pan_original_hash",
+            ),
+            (_name(request, "pan_signed_pdf"), "pan_signed_pdf", "pan_file_hash"),
+        ]
+        if request.state == "2_signed":
+            files.append((_name(request, "data"), "data", "pan_signed_hash"))
+        altered = [
+            name
+            for name, field, kept in files
+            if request[kept]
+            and pdf_pages.sha256(base64.b64decode(request[field] or b""))
+            != request[kept]
+        ]
+        signed = request.signer_ids.filtered("inalterable_hash")
+        altered += signed.filtered("altered_hash").mapped("partner_id.display_name")
+        return altered
 
     @api.depends("signer_ids")
     @api.depends_context("uid")
@@ -207,7 +254,11 @@ class SignOcaRequest(models.Model):
     def _pan_is_expired(self):
         self.ensure_one()
         until = self.pan_valid_until
-        return bool(until and until < fields.Date.context_today(self))
+        # The day of whoever set it: the signer and the cron have no time zone here.
+        here = self.with_context(
+            tz=self.sudo().user_id.tz or self.env.context.get("tz")
+        )
+        return bool(until and until < fields.Date.context_today(here))
 
     def _get_action_log_ip(self):
         # The address Odoo itself uses: a proxy's word counts in proxy mode only.
@@ -239,6 +290,26 @@ class SignOcaRequest(models.Model):
         self.ensure_one()
         record = self._pan_source_record() if self.sudo().pan_posts_on_record else None
         return record or self.sudo()
+
+    # -- whose turn it is --------------------------------------------------
+
+    def _pan_unsigned(self):
+        """Who has to sign now: everyone who has not, or the next one in line."""
+        self.ensure_one()
+        waiting = self.signer_ids.filtered(lambda s: not s.signed_on)
+        if self.pan_in_order:
+            waiting = waiting.sorted(lambda s: (s.pan_sequence, s.id))[:1]
+        return waiting
+
+    def _pan_invite_next(self):
+        """In order: the one before has signed, so the next one gets the link."""
+        self.ensure_one()
+        if not self.pan_in_order or self.state != "0_sent":
+            return
+        self._pan_invite(
+            self._pan_unsigned(), "pan_sign.mail_template_sign_invite", "pan_sent"
+        )
+        self.write({"pan_last_sent": fields.Datetime.now(), "pan_reminder_count": 0})
 
     # -- mails -------------------------------------------------------------
 
@@ -287,7 +358,22 @@ class SignOcaRequest(models.Model):
 
     def _pan_invite(self, signers, template_xmlid, action):
         """Mail the link, and write down which address it went to. A link is for one
-        address: when that changed, the signer gets a new one and the old one stops."""
+        address: when that changed, the signer gets a new one and the old one stops.
+        Odoo mails nobody who is archived and says nothing, so the sender is told."""
+        lost = signers.filtered(lambda s: not s._pan_has_address())
+        if lost:
+            names = ", ".join(lost.sudo().mapped("partner_id.display_name"))
+            self._pan_tell_sender(
+                self.env._("Not asked to sign: %s", names),
+                self.env._(
+                    "%(names)s cannot be mailed about %(document)s: the contact is archived or has no email address.",
+                    names=names,
+                    document=self.name,
+                ),
+            )
+        signers -= lost
+        if not signers:
+            return
         for signer in signers:
             own = signer.sudo()
             address = own.partner_id.email or own.pan_email
@@ -344,6 +430,14 @@ class SignOcaRequest(models.Model):
                     names=", ".join(nobody.mapped("partner_id.display_name")),
                 )
             )
+        archived = signers.filtered(lambda s: not s.partner_id.active)
+        if archived:
+            raise UserError(
+                _(
+                    "These signers are archived contacts: %(names)s",
+                    names=", ".join(archived.mapped("partner_id.display_name")),
+                )
+            )
         if len(signers.role_id) < len(signers):
             raise ValidationError(_("Give every signer a role of their own."))
         used = {item.get("role_id") for item in self.signatory_data.values()}
@@ -371,9 +465,9 @@ class SignOcaRequest(models.Model):
             raise ValidationError(
                 _("A field is on a page the document does not have. Place it again.")
             )
-        boxes = pdf_pages.page_boxes(pdf)
+        sheets = pdf_pages.sheets(pdf)
         for item in self.signatory_data.values():
-            box = boxes[item["page"] - 1]
+            box = sheets[item["page"] - 1].box
             sample = (
                 "00/00/0000" if item.get("default_value") == pdf_pages.DATE else "Ab"
             )
@@ -409,9 +503,9 @@ class SignOcaRequest(models.Model):
             if message:
                 vals["pan_message"] = message
             record.sudo().write(vals)
-            for signer in record.sudo().signer_ids:
+            signers = record._pan_unsigned()
+            for signer in signers.sudo():
                 signer.pan_email = signer.partner_id.email
-            signers = record.signer_ids
             if sign_now:
                 signers = signers.filtered(
                     lambda s: s.partner_id != self.env.user.partner_id
@@ -444,7 +538,7 @@ class SignOcaRequest(models.Model):
 
     def _pan_remind(self):
         self.ensure_one()
-        unsigned = self.signer_ids.filtered(lambda s: not s.signed_on)
+        unsigned = self._pan_unsigned()
         if not unsigned:
             return
         self._pan_invite(

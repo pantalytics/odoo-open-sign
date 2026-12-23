@@ -1,6 +1,8 @@
 from . import (
     test_evidence,
     test_links,
+    test_order,
+    test_pages,
     test_refuse,
     test_rights,
     test_send,

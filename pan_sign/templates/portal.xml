@@ -31,11 +31,13 @@
             <t t-set="company" t-value="signer.request_id.company_id if signer else None" />
             <t t-if="signer">
                 <t t-set="document" t-value="signer.request_id" />
+                <t t-set="waiting" t-value="document.state == '0_sent' and not document._pan_is_expired() and not signer._pan_is_turn()" />
                 <h2 t-out="document.name" />
                 <p t-if="signer.pan_refused_on">You refused to sign this document. <t t-out="document.user_id.name" /> has been told.</p>
+                <p t-elif="waiting">It is not your turn yet. You get a mail when it is.</p>
                 <p t-elif="document._pan_is_expired()">This document could be signed until <t t-out="document.pan_valid_until" t-options="{'widget': 'date'}" />.</p>
                 <p t-else="">This document can no longer be signed.</p>
-                <p t-if="not signer.pan_refused_on">Contact <t t-out="document.user_id.name" /> if you still want to sign.</p>
+                <p t-if="not signer.pan_refused_on and not waiting">Contact <t t-out="document.user_id.name" /> if you still want to sign.</p>
             </t>
             <t t-else="">
                 <h2>This link does not work</h2>

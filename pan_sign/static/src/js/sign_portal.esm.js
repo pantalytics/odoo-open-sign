@@ -1,6 +1,20 @@
 /** @odoo-module **/
+/* global document, window */
 import {SignOcaPdfPortal} from "@sign_oca/components/sign_oca_pdf_portal/sign_oca_pdf_portal.esm";
 import {patch} from "@web/core/utils/patch";
+
+// Form fields of the PDF itself are shown as they are: what is typed in them on the
+// screen would not be in the signed document.
+const SHOW_ONLY = 1;
+document.addEventListener("webviewerloaded", (ev) => {
+    ev.detail.source.PDFViewerApplicationOptions.set("annotationMode", SHOW_ONLY);
+});
+// Back after signing brings the page as it was: ask what the request is now.
+window.addEventListener("pageshow", (ev) => {
+    if (ev.persisted) {
+        window.location.reload();
+    }
+});
 
 patch(SignOcaPdfPortal.prototype, {
     /** Fill in what is known: the signer reads it and only has to sign. */

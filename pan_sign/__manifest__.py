@@ -1,7 +1,7 @@
 {
     "name": "Sign Pro",
     "summary": "Send documents for signature and keep the signed PDF with its log on the record",
-    "version": "19.0.1.4.1",
+    "version": "19.0.1.5.0",
     "category": "Productivity",
     "author": "Pantalytics",
     "website": "https://pantalytics.com",
@@ -22,6 +22,7 @@
     "assets": {
         "oca_sign.assets_frontend_sign": [
             "pan_sign/static/src/scss/sign_portal.scss",
+            "pan_sign/static/src/js/fields.esm.js",
             "pan_sign/static/src/js/sign_portal.esm.js",
             "pan_sign/static/src/xml/sign_portal.xml",
         ],

@@ -29,7 +29,13 @@ EVIDENCE_FIELDS = {
     "signed_on",
 }
 # Who signs what: fixed once the request is sent.
-IDENTITY_FIELDS = {"partner_id", "request_id", "role_id", "sequence_id"}
+IDENTITY_FIELDS = {
+    "pan_sequence",
+    "partner_id",
+    "request_id",
+    "role_id",
+    "sequence_id",
+}
 MAX_TEXT = 1000
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
@@ -48,6 +54,7 @@ class SignOcaRequestSigner(models.Model):
     signature_hash = fields.Char(copy=False)
     latitude = fields.Float(copy=False)
     longitude = fields.Float(copy=False)
+    pan_sequence = fields.Integer(string="Order")
     pan_email = fields.Char(
         string="Sent to",
         readonly=True,
@@ -113,7 +120,18 @@ class SignOcaRequestSigner(models.Model):
             request.state == "0_sent"
             and not self.signed_on
             and not request._pan_is_expired()
+            and self._pan_is_turn()
         )
+
+    def _pan_has_address(self):
+        """Whether a mail to this signer goes anywhere."""
+        self.ensure_one()
+        own = self.sudo()
+        return own.partner_id.active and bool(own.partner_id.email or own.pan_email)
+
+    def _pan_is_turn(self):
+        self.ensure_one()
+        return bool(self.signed_on) or self in self.request_id._pan_unsigned()
 
     def sign(self):
         signer = self._pan_as_signer()
@@ -141,7 +159,10 @@ class SignOcaRequestSigner(models.Model):
         return info
 
     def _pan_today(self):
-        today = fields.Date.context_today(self)
+        """The day it is where the signer is, or else where the sender is."""
+        zone = self.partner_id.tz or self.request_id.user_id.tz
+        here = self.with_context(tz=zone or self.env.context.get("tz"))
+        today = fields.Date.context_today(here)
         text = format_date(self.env, today, lang_code=self.partner_id.lang)
         # Dates in Chinese or Arabic, for one, have characters the font does not have.
         return fields.Date.to_string(today) if pdf_pages.unprintable(text) else text
@@ -156,8 +177,15 @@ class SignOcaRequestSigner(models.Model):
                     format_date(self.env, request.pan_valid_until),
                 )
             )
+        if request.state == "0_sent" and not signer._pan_is_turn():
+            raise UserError(
+                self.env._("It is not your turn yet. You get a mail when it is.")
+            )
         if not signer.pan_email:
             signer.pan_email = signer.partner_id.email
+        signer = signer.with_context(
+            pan_sheets=pdf_pages.sheets(request._pan_document())
+        )
         result = super(SignOcaRequestSigner, signer).action_sign(
             signer._pan_clean_items(items),
             access_token=access_token,
@@ -166,6 +194,8 @@ class SignOcaRequestSigner(models.Model):
         )
         if request.pan_managed and request.state == "2_signed":
             request._pan_finalize()
+        else:
+            request._pan_invite_next()
         return result
 
     def _pan_refuse(self, reason, access_token=False):
@@ -275,13 +305,20 @@ class SignOcaRequestSigner(models.Model):
 
     # -- on the page -------------------------------------------------------
 
+    def _pan_sheet(self, number):
+        sheets = self.env.context.get("pan_sheets")
+        return (sheets or pdf_pages.sheets(self.request_id._pan_document()))[number - 1]
+
     def _get_pdf_page(self, item, box):
-        page = super()._get_pdf_page(item, box)
+        """sign_oca hands over the size of the paper. The signer saw a page that may be
+        turned or cropped, so it is drawn on that and then put on the paper."""
+        sheet = self._pan_sheet(item["page"])
+        page = super()._get_pdf_page(item, sheet.box)
         if item["value"] and not page:
             raise UserError(
                 self.env._("%(name)s cannot be put on the page.", name=item["name"])
             )
-        return page
+        return page and sheet.place(page)
 
     def _get_pdf_page_text(self, item, box):
         value = item["value"]

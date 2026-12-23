@@ -7,6 +7,7 @@
             <form string="Send for signature">
                 <field name="res_model" invisible="1" />
                 <field name="res_id" invisible="1" />
+                <field name="open_request_ids" invisible="1" />
                 <group>
                     <field name="name" />
                     <field name="source" widget="radio" invisible="not res_model" />
@@ -24,6 +25,8 @@
                     </list>
                 </field>
                 <group>
+                    <field name="in_order" invisible="signer_ids.length &lt; 2" />
+                    <field name="cancel_open" invisible="not open_request_ids" />
                     <field name="message" placeholder="A note for the signers (optional)" />
                     <field name="valid_until" />
                     <field name="reminder_days" />

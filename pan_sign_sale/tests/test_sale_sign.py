@@ -49,3 +49,34 @@ class TestSaleSign(TransactionCase):
         self.assertEqual(len(invite), 1)
         view = self.order.action_pan_sign_view()
         self.assertEqual(view["res_id"], request.id)
+
+    def send(self):
+        action = self.order.action_pan_sign_send()
+        wizard = self.env["pan.sign.send"].with_context(**action["context"]).create({})
+        with patch.object(
+            type(wizard), "_pan_render_report", return_value=sample_pdf()
+        ):
+            wizard.action_send()
+        return self.order._pan_sign_requests().sorted("id")[-1]
+
+    def test_a_quotation_that_changed(self):
+        first = self.send()
+        self.assertFalse(self.order.pan_sign_outdated)
+        self.order.order_line.price_unit = 250
+        self.order.invalidate_recordset(["pan_sign_outdated"])
+        self.assertTrue(self.order.pan_sign_outdated)
+        second = self.send()
+        self.order.invalidate_recordset(["pan_sign_outdated"])
+        self.assertFalse(self.order.pan_sign_outdated)
+        self.assertEqual(first.state, "3_cancel", "the old price can still be signed")
+        self.assertEqual(second.state, "0_sent")
+
+    def test_a_cancelled_quotation_is_not_signed(self):
+        request = self.send()
+        self.order.action_cancel()
+        self.assertEqual(request.state, "3_cancel")
+
+    def test_a_deleted_quotation_is_not_signed(self):
+        request = self.send()
+        self.order.unlink()
+        self.assertEqual(request.state, "3_cancel")
