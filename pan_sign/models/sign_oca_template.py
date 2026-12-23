@@ -43,6 +43,20 @@ class SignOcaTemplate(models.Model):
         for template in self:
             template.pan_can_edit = template.has_access("write")
 
+    def action_pan_send(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": self.env._("Send for Signature"),
+            "res_model": "sign.oca.template.generate",
+            "view_mode": "form",
+            "target": "new",
+            "context": {
+                "default_template_id": self.id,
+                "default_sign_now": self.env.context.get("default_sign_now", False),
+            },
+        }
+
     def _pan_request_vals(self):
         """What a request takes from its template, next to what sign_oca copies."""
         self.ensure_one()

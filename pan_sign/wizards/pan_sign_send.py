@@ -7,10 +7,6 @@ from odoo.tools.pdf import merge_pdf
 
 from ..models import pdf_pages
 
-ROLE_XMLIDS = [
-    f"pan_sign.sign_role_signer_{n}" for n in range(1, pdf_pages.MAX_SIGNERS + 1)
-]
-
 
 class PanSignSend(models.TransientModel):
     _name = "pan.sign.send"
@@ -121,12 +117,29 @@ class PanSignSend(models.TransientModel):
             raise UserError(self.env._("Upload the PDF to send."))
         return base64.b64decode(self.upload)
 
+    def _roles(self, count):
+        """A role per signer. One that was deleted is made again when it is needed."""
+        Role = self.env["sign.oca.role"].sudo()
+        roles = Role
+        for number in range(1, count + 1):
+            name = f"Signer {number}"
+            role = self.env.ref(
+                f"pan_sign.sign_role_signer_{number}", raise_if_not_found=False
+            )
+            role = role or Role.search(
+                [("name", "=", name), ("id", "not in", roles.ids)], limit=1
+            )
+            roles += role.sudo() if role else Role.create({"name": name})
+        return roles
+
     def _signatory_data(self, pdf, roles):
-        fields_by_kind = {
-            "signature": self.env.ref("sign_oca.sign_field_signature"),
-            "name": self.env.ref("sign_oca.sign_field_name"),
-            "date": self.env.ref("pan_sign.sign_field_date"),
+        # The record of a field may be deleted; what is placed is then the same.
+        kinds = {
+            "signature": ("sign_oca.sign_field_signature", "signature", "Signature"),
+            "name": ("sign_oca.sign_field_name", "text", "Name"),
+            "date": ("pan_sign.sign_field_date", "text", "Date"),
         }
+        defaults = {"name": "name", "date": pdf_pages.DATE}
         if self.placement == "manual":
             return {}
         pages = pdf_pages.checked_page_count(self.env, pdf)
@@ -138,19 +151,23 @@ class PanSignSend(models.TransientModel):
             else:
                 layout = pdf_pages.last_page_layout(index)
             for kind in ("signature", "name", "date"):
-                field = fields_by_kind[kind]
+                xmlid, field_type, name = kinds[kind]
+                field = self.env.ref(xmlid, raise_if_not_found=False)
+                name = field.name if field else name
                 data[str(item_id)] = dict(
                     layout[kind],
                     id=item_id,
-                    field_id=field.id,
-                    field_type=field.field_type,
-                    name=field.name,
+                    field_id=field.id if field else False,
+                    field_type=field.field_type if field else field_type,
+                    name=name,
                     role_id=role.id,
                     page=pages,
                     required=True,
                     value=False,
-                    default_value=field.default_value,
-                    placeholder=field.name,
+                    default_value=(
+                        field.default_value if field else defaults.get(kind, False)
+                    ),
+                    placeholder=name,
                     tabindex=item_id,
                 )
                 item_id += 1
@@ -192,7 +209,7 @@ class PanSignSend(models.TransientModel):
                 self.name, signers.mapped("partner_id.name"), labels
             )
             pdf = merge_pdf([pdf, page])
-        roles = [self.env.ref(xmlid) for xmlid in ROLE_XMLIDS[: len(signers)]]
+        roles = self._roles(len(signers))
         request = self.env["sign.oca.request"].create(
             {
                 "name": self.name,

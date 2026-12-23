@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <odoo>
-    <record id="sign_oca_request_form_view" model="ir.ui.view">
+    <record id="sign_oca_request_form_view" model="ir.ui.view" forcecreate="0">
         <field name="name">sign.oca.request.form (in pan_sign)</field>
         <field name="model">sign.oca.request</field>
         <field name="inherit_id" ref="sign_oca.sign_oca_request_form_view" />
@@ -87,7 +87,7 @@
         </field>
     </record>
 
-    <record id="sign_oca_request_kanban_view" model="ir.ui.view">
+    <record id="sign_oca_request_kanban_view" model="ir.ui.view" forcecreate="0">
         <field name="name">sign.oca.request.kanban (in pan_sign)</field>
         <field name="model">sign.oca.request</field>
         <field name="inherit_id" ref="sign_oca.sign_oca_request_kanban_view" />
@@ -110,7 +110,7 @@
         </field>
     </record>
 
-    <record id="sign_oca_request_signer_form_view" model="ir.ui.view">
+    <record id="sign_oca_request_signer_form_view" model="ir.ui.view" forcecreate="0">
         <field name="name">sign.oca.request.signer.form (in pan_sign)</field>
         <field name="model">sign.oca.request.signer</field>
         <field name="inherit_id" ref="sign_oca.sign_oca_request_signer_form_view" />
@@ -127,19 +127,23 @@
         </field>
     </record>
 
-    <record id="sign_oca.sign_oca_request_act_window" model="ir.actions.act_window">
-        <field name="help" type="html">
-            <p class="o_view_nocontent_smiling_face">No signature requests yet</p>
-            <p>Send a document, or send one from its own record.</p>
-        </field>
-    </record>
+    <data noupdate="1">
+        <record id="sign_oca.sign_oca_request_act_window" model="ir.actions.act_window" forcecreate="0">
+            <field name="help" type="html">
+                <p class="o_view_nocontent_smiling_face">No signature requests yet</p>
+                <p>Send a document, or send one from its own record.</p>
+            </field>
+        </record>
+    </data>
 
     <!-- The app opens on what was sent and what came back. -->
-    <record id="sign_oca.sign_oca_request_menu" model="ir.ui.menu">
-        <field name="sequence" eval="5" />
-    </record>
+    <data noupdate="1">
+        <record id="sign_oca.sign_oca_request_menu" model="ir.ui.menu" forcecreate="0">
+            <field name="sequence" eval="5" />
+        </record>
+    </data>
 
-    <record id="sign_oca_request_search_view" model="ir.ui.view">
+    <record id="sign_oca_request_search_view" model="ir.ui.view" forcecreate="0">
         <field name="name">sign.oca.request.search (in pan_sign)</field>
         <field name="model">sign.oca.request</field>
         <field name="inherit_id" ref="sign_oca.sign_oca_request_search_view" />
@@ -150,12 +154,13 @@
         </field>
     </record>
 
-    <record id="sign_oca_request_log_tree_view" model="ir.ui.view">
+    <record id="sign_oca_request_log_tree_view" model="ir.ui.view" forcecreate="0">
         <field name="name">sign.oca.request.log.list (in pan_sign)</field>
         <field name="model">sign.oca.request.log</field>
         <field name="inherit_id" ref="sign_oca.sign_oca_request_log_tree_view" />
         <field name="arch" type="xml">
             <field name="signer_id" position="after">
+                <field name="pan_note" />
                 <field name="ip" />
                 <field name="pan_user_agent" optional="hide" />
                 <field name="pan_latitude" optional="hide" />

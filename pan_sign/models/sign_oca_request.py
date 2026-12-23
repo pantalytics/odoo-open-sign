@@ -1,5 +1,6 @@
 import base64
 import logging
+import uuid
 from datetime import timedelta
 
 from markupsafe import Markup
@@ -7,6 +8,7 @@ from markupsafe import Markup
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.http import request as http_request
+from odoo.tools import email_normalize_all
 
 from . import pdf_pages
 
@@ -150,19 +152,39 @@ class SignOcaRequest(models.Model):
                 r.state != "1_draft" for r in self.sudo()
             ):
                 raise UserError(self.env._("A sent request can no longer change."))
-        return super().write(vals)
+        before = {
+            r: r.pan_valid_until
+            for r in self
+            if "pan_valid_until" in vals and r.state != "1_draft"
+        }
+        result = super().write(vals)
+        for record, old in before.items():
+            new = record.pan_valid_until
+            if new != old:
+                note = f"{self._fields['pan_valid_until']._description_string(self.env)}: {old or '-'} > {new or '-'}"
+                record._set_action_log("pan_changed", pan_note=note)
+        return result
+
+    def _pan_was_sent(self):
+        """Whether anyone was ever asked to sign this, now or in the app used before."""
+        self.ensure_one()
+        request = self.sudo()
+        sent = self.env["sign.oca.request.log"].sudo()
+        return bool(
+            request.state in ("0_sent", "2_signed")
+            or request.pan_last_sent
+            or request.pan_imported
+            or any(request.signer_ids.mapped("signed_on"))
+            or sent.search_count(
+                [("request_id", "=", self.id), ("action", "=", "validate")], limit=1
+            )
+        )
 
     @api.ondelete(at_uninstall=False)
     def _unlink_except_sent(self):
-        """The log goes with its request, so what was sent or signed stays."""
-        if self.env.su:
-            return
-        for record in self.sudo():
-            signed = any(record.signer_ids.mapped("signed_on"))
-            if record.state in ("0_sent", "2_signed") or signed:
-                raise UserError(
-                    self.env._("A request that was sent or signed cannot be deleted.")
-                )
+        """The log goes with its request, so what was once sent stays."""
+        if not self.env.su and any(record._pan_was_sent() for record in self):
+            raise UserError(self.env._("A request that was sent cannot be deleted."))
 
     def cancel(self):
         self.check_access("write")
@@ -202,19 +224,15 @@ class SignOcaRequest(models.Model):
 
     def _pan_notify(self, signers, template_xmlid, attachment_ids=None):
         self.ensure_one()
-        template = self.env.ref(template_xmlid).sudo()
+        template = self.env.ref(template_xmlid, raise_if_not_found=False)
         model, res_id = self._pan_mail_target()
         author = self.user_id.partner_id
         for signer in signers:
             signer.sudo()._portal_ensure_token()
-            subject = template._render_field("subject", signer.ids, compute_lang=True)[
-                signer.id
-            ]
-            body = template._render_field("body_html", signer.ids, compute_lang=True)[
-                signer.id
-            ]
+            subject, body = self._pan_mail_text(signer, template)
             message = (
                 self.env["mail.thread"]
+                .with_context(pan_sign_invitation=True)
                 .sudo()
                 .message_notify(
                     model=model,
@@ -233,11 +251,31 @@ class SignOcaRequest(models.Model):
             )
             # The mail has the signer's own link. The message Odoo keeps, which the
             # sender can read, has one that opens for the signer only.
-            url = signer.sudo().access_url
-            if message and url in (message.body or ""):
-                message.body = Markup(
-                    message.body.replace(url, f"/pan_sign/open/{signer.id}")
-                )
+            if message:
+                message.with_context(pan_sign_invitation=False).body = message.body
+
+    def _pan_mail_text(self, signer, template):
+        """From the mail template, or the document and its link when that was deleted."""
+        if not template:
+            url = signer.get_base_url() + signer.sudo().access_url
+            return self.name, Markup('<p><a href="%s">%s</a></p>') % (url, self.name)
+        render = template.sudo()._render_field
+        return tuple(
+            render(part, signer.ids, compute_lang=True)[signer.id]
+            for part in ("subject", "body_html")
+        )
+
+    def _pan_invite(self, signers, template_xmlid, action):
+        """Mail the link, and write down which address it went to. A link is for one
+        address: when that changed, the signer gets a new one and the old one stops."""
+        for signer in signers:
+            own = signer.sudo()
+            address = own.partner_id.email or own.pan_email
+            if email_normalize_all(address) != email_normalize_all(own.pan_email):
+                own.access_token = str(uuid.uuid4())
+            own.pan_email = address
+            signer._set_action_log(action, pan_note=address)
+        self._pan_notify(signers, template_xmlid)
 
     def _pan_tell_sender(self, subject, text, detail=False, attachment_ids=None):
         """Mail whoever sent the request, and leave a note on the record."""
@@ -309,11 +347,27 @@ class SignOcaRequest(models.Model):
             )
         if self._pan_is_expired():
             raise ValidationError(_("Valid until is in the past."))
-        pages = pdf_pages.checked_page_count(self.env, self._pan_document())
+        pdf = self._pan_document()
+        pages = pdf_pages.checked_page_count(self.env, pdf)
         if any(item["page"] > pages for item in self.signatory_data.values()):
             raise ValidationError(
                 _("A field is on a page the document does not have. Place it again.")
             )
+        boxes = pdf_pages.page_boxes(pdf)
+        for item in self.signatory_data.values():
+            box = boxes[item["page"] - 1]
+            sample = (
+                "00/00/0000" if item.get("default_value") == pdf_pages.DATE else "Ab"
+            )
+            if item["field_type"] == "text" and not signers[0]._pan_font_size(
+                item, box, sample
+            ):
+                raise ValidationError(
+                    _(
+                        "The field %(name)s is too small. Make it larger.",
+                        name=item["name"],
+                    )
+                )
 
     def action_send(self, sign_now=False, message=""):
         self.check_access("write")
@@ -342,7 +396,9 @@ class SignOcaRequest(models.Model):
                 signers = signers.filtered(
                     lambda s: s.partner_id != self.env.user.partner_id
                 )
-            record._pan_notify(signers, "pan_sign.mail_template_sign_invite")
+            record._pan_invite(
+                signers, "pan_sign.mail_template_sign_invite", "pan_sent"
+            )
             if source is not None and hasattr(source, "message_post"):
                 source.message_post(
                     body=self.env._(
@@ -370,16 +426,15 @@ class SignOcaRequest(models.Model):
         unsigned = self.signer_ids.filtered(lambda s: not s.signed_on)
         if not unsigned:
             return
-        for signer in unsigned.sudo():
-            signer.pan_email = signer.partner_id.email or signer.pan_email
-        self._pan_notify(unsigned, "pan_sign.mail_template_sign_reminder")
+        self._pan_invite(
+            unsigned, "pan_sign.mail_template_sign_reminder", "pan_reminder"
+        )
         self.sudo().write(
             {
                 "pan_reminder_count": self.pan_reminder_count + 1,
                 "pan_last_sent": fields.Datetime.now(),
             }
         )
-        self._set_action_log("pan_reminder")
 
     @api.model
     def _cron_pan_sign_reminders(self):

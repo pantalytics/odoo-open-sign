@@ -1,22 +1,24 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<odoo>
+<odoo noupdate="1">
+    <!-- Yours from the first install on: an upgrade does not change what you changed
+         here, and does not bring back what you deleted. -->
     <!-- Filled with the day of signing: the signer's browser shows it, the server writes it. -->
-    <record id="sign_field_date" model="sign.oca.field">
+    <record id="sign_field_date" model="sign.oca.field" forcecreate="0">
         <field name="name">Date</field>
         <field name="field_type">text</field>
         <field name="default_value">pan_date</field>
     </record>
     <!-- sign_oca keeps a signer's fields apart by role, so each signer gets one of these. -->
-    <record id="sign_role_signer_1" model="sign.oca.role">
+    <record id="sign_role_signer_1" model="sign.oca.role" forcecreate="0">
         <field name="name">Signer 1</field>
     </record>
-    <record id="sign_role_signer_2" model="sign.oca.role">
+    <record id="sign_role_signer_2" model="sign.oca.role" forcecreate="0">
         <field name="name">Signer 2</field>
     </record>
-    <record id="sign_role_signer_3" model="sign.oca.role">
+    <record id="sign_role_signer_3" model="sign.oca.role" forcecreate="0">
         <field name="name">Signer 3</field>
     </record>
-    <record id="sign_role_signer_4" model="sign.oca.role">
+    <record id="sign_role_signer_4" model="sign.oca.role" forcecreate="0">
         <field name="name">Signer 4</field>
     </record>
 </odoo>

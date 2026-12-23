@@ -2,7 +2,8 @@ import base64
 from io import BytesIO
 from xml.sax.saxutils import escape
 
-from PIL import Image
+from PIL import Image, ImageOps
+from reportlab.platypus import Paragraph
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
@@ -31,6 +32,7 @@ IDENTITY_FIELDS = {"partner_id", "request_id", "role_id", "sequence_id"}
 MAX_TEXT = 1000
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
+FONT_SIZES = (10, 9, 8, 7, 6, 5)
 
 
 class SignOcaRequestSigner(models.Model):
@@ -185,7 +187,6 @@ class SignOcaRequestSigner(models.Model):
         The date field is filled here with the day of signing, whatever the
         browser sent.
         """
-        date_field = self.env.ref("pan_sign.sign_field_date")
         items = items if isinstance(items, dict) else {}
         clean = {}
         for key, item in (self.request_id.signatory_data or {}).items():
@@ -193,7 +194,7 @@ class SignOcaRequestSigner(models.Model):
                 continue
             sent = items.get(key)
             value = sent.get("value") if isinstance(sent, dict) else False
-            if item.get("field_id") == date_field.id:
+            if item.get("default_value") == pdf_pages.DATE:
                 value = self._pan_today()
             else:
                 value = self._pan_clean_value(item.get("field_type"), value)
@@ -206,7 +207,14 @@ class SignOcaRequestSigner(models.Model):
         if not value:
             return False
         if field_type == "text":
-            return str(value).strip()[:MAX_TEXT] or False
+            text = " ".join(str(value).split())
+            if len(text) > MAX_TEXT:
+                raise self._pan_too_long(text)
+            return text or False
+        return self._pan_clean_image(value)
+
+    def _pan_clean_image(self, value):
+        """A new PNG of what was read here, so the page gets exactly that."""
         try:
             data = base64.b64decode(str(value).rpartition(",")[2], validate=True)
             if len(data) > MAX_IMAGE_BYTES:
@@ -214,23 +222,63 @@ class SignOcaRequestSigner(models.Model):
             with Image.open(BytesIO(data), formats=("PNG", "JPEG")) as image:
                 if image.width * image.height > MAX_IMAGE_PIXELS:
                     raise ValueError("too large")
-                image.load()
+                drawn = ImageOps.exif_transpose(image).convert("RGBA")
         except Exception as error:
             raise UserError(
                 self.env._(
                     "This signature cannot be read. Draw it, type it or load a smaller image."
                 )
             ) from error
-        return value
+        paper = Image.new("RGBA", drawn.size, "white")
+        shades = Image.alpha_composite(paper, drawn).convert("L").getextrema()
+        if shades[1] - shades[0] < 16:
+            raise UserError(self.env._("This signature is empty. Draw or type it."))
+        png = BytesIO()
+        drawn.save(png, format="PNG")
+        return "data:image/png;base64," + base64.b64encode(png.getvalue()).decode()
 
     # -- on the page -------------------------------------------------------
 
+    def _get_pdf_page(self, item, box):
+        page = super()._get_pdf_page(item, box)
+        if item["value"] and not page:
+            raise UserError(
+                self.env._("%(name)s cannot be put on the page.", name=item["name"])
+            )
+        return page
+
     def _get_pdf_page_text(self, item, box):
+        value = item["value"]
+        if not value:
+            return super()._get_pdf_page_text(item, box)
+        size = self._pan_font_size(item, box, value)
+        if not size:
+            raise self._pan_too_long(value)
         # Printed as the signer typed it.
-        value = item["value"] and escape(str(item["value"]))
-        return super()._get_pdf_page_text(dict(item, value=value), box)
+        signer = self.with_context(pan_font_size=size)
+        return super(SignOcaRequestSigner, signer)._get_pdf_page_text(
+            dict(item, value=escape(str(value))), box
+        )
+
+    def _pan_too_long(self, text):
+        return UserError(
+            self.env._("This text does not fit in its field: %s", text[:60])
+        )
+
+    def _pan_font_size(self, item, box, text):
+        """The largest size at which the text stays in its field, or False."""
+        width = item["width"] / 100 * float(box.width)
+        height = item["height"] / 100 * float(box.height)
+        for size in FONT_SIZES:
+            style = self.with_context(pan_font_size=size)._getParagraphStyle()
+            paragraph = Paragraph(escape(str(text)), style=style)
+            if width > size and paragraph.wrap(width, height)[1] <= height:
+                return size
+        return False
 
     def _getParagraphStyle(self):
         style = super()._getParagraphStyle()
         style.fontName = pdf_pages.font()
+        style.fontSize = self.env.context.get("pan_font_size", FONT_SIZES[0])
+        style.leading = style.fontSize * 1.2
         return style

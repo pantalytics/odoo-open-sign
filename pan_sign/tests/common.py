@@ -2,7 +2,7 @@ import base64
 import json
 from io import BytesIO
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from odoo.tools import misc
 
@@ -12,9 +12,11 @@ def sample_pdf():
         return handle.read()
 
 
-def signature_png():
+def signature_png(ink="black", color="white"):
     buf = BytesIO()
-    Image.new("RGB", (60, 20), "white").save(buf, format="PNG")
+    image = Image.new("RGB", (60, 20), color)
+    ImageDraw.Draw(image).line((5, 15, 55, 5), fill=ink, width=2)
+    image.save(buf, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
 

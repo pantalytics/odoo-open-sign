@@ -24,7 +24,8 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
   that sends per record, such as Mail Pro, sends them from the record's
   mailbox. The chatter gets a note that it was sent, without the link.
 - **Reminders.** Every 3 days by default, at most 3 times, set per request.
-  Also a Send reminder button.
+  Also a Send reminder button. When the signer's address changed since the
+  last mail, the reminder has a new link and the earlier one stops working.
 - **A plain signer page.** It names the document, who asked and who is
   signing. After signing, the same link downloads the signed PDF.
 - **Refuse.** A signer who does not agree says so on that page, with a
@@ -54,13 +55,19 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
   is logged in. Only the mail to the signer has it: users, the sender and
   administrators do not read it in Odoo. A signer who works in this Odoo
   opens it from their inbox. (A system administrator can read the mail queue.)
+  When somebody answers the mail, the link is taken out of their answer before
+  Odoo keeps it, in the text and in attached mails and text files.
 - **A sent request is fixed.** Its document, fields, signers and status
   change by signing, refusing or cancelling only, not by editing a record or
-  its attachment, and it cannot be deleted. The log is added to and never
+  its attachment, and a request that was ever sent cannot be deleted, also
+  after cancelling. The log is added to and never
   changed, by administrators either. Someone with access to the database or
   the server can change anything; the hashes below are how that shows.
 - **A signer fills in values, nothing else.** Where a field sits, on which page
-  and whether it is required stay as they were sent.
+  and whether it is required stay as they were sent. Long text is printed
+  smaller to stay in its field; what does not fit is refused.
+- **What you are about to send is yours.** Nobody else reads or changes a send
+  window that is still open, the uploaded PDF included.
 - **The file on the record is a copy.** The signed PDF with its audit trail
   is kept with the request too, and that is the one the link downloads.
 
@@ -114,8 +121,9 @@ The audit trail page records:
   request;
 - per signer: name, the email address the link went to, signing time (UTC),
   IP address and browser user agent;
-- every event in order: created, sent, viewed, reminders, signed,
-  completed, each with time, person and IP. When a link is used in a browser
+- every event in order: created, sent, viewed, reminders, a changed last day,
+  signed, completed, each with time, person and IP. A mail with a link is
+  listed with the address it went to. When a link is used in a browser
   where someone else is logged in to Odoo, it names that user.
 
 It proves that someone who had the link mailed to that address signed at that
@@ -130,6 +138,19 @@ signature on the file). Integrity rests on the hashes above, printed on the
 page and stored in Odoo, next to the SHA-256 of the signed copy that went out
 (`Signed copy SHA-256` on the request): a copy that was changed has another
 one.
+
+## Installing, upgrading, uninstalling
+
+- **On a database that already uses `sign_oca`.** Requests that were sent
+  before keep their links and get no reminders by themselves. Links in earlier
+  messages in the chatter are taken out.
+- **Upgrading.** Roles, the Date field, mail templates, the cron and the menus
+  are yours after the first install: an upgrade does not change what you
+  changed and does not bring back what you deleted.
+- **Uninstalling.** Export the signed documents first (Signed PDF on each
+  request). The fields of this module go with it: the signed copy kept with
+  the request, the hashes and the addresses in the log. What stays: the signed
+  PDF on the record, the requests, and every line of their log.
 
 ## Layout
 

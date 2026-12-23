@@ -23,6 +23,8 @@ from odoo.tools.pdf import PdfReader
 # Where each signer's block sits on the signature page, in percent of the page.
 PAGE_BLOCK_TOP = 22.0
 PAGE_BLOCK_HEIGHT = 19.0
+# The default value of a field that gets the day of signing.
+DATE = "pan_date"
 MAX_SIGNERS = 4
 
 
@@ -41,6 +43,10 @@ def font():
 
 def page_count(pdf_bytes):
     return len(PdfReader(BytesIO(pdf_bytes)).pages)
+
+
+def page_boxes(pdf_bytes):
+    return [page.mediabox for page in PdfReader(BytesIO(pdf_bytes)).pages]
 
 
 def checked_page_count(env, pdf_bytes):

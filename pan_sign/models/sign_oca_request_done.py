@@ -64,7 +64,11 @@ class SignOcaRequest(models.Model):
         event_rows = [
             (
                 utc(log.date),
-                actions.get(log.action, log.action),
+                ": ".join(
+                    str(p)
+                    for p in (actions.get(log.action, log.action), log.pan_note)
+                    if p
+                ),
                 log._pan_who(),
                 log.ip or "",
             )

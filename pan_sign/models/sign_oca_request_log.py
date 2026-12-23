@@ -4,6 +4,14 @@ from odoo.http import request as http_request
 from odoo.orm.models import NO_ACCESS
 
 
+def keep(records):
+    """On uninstall: the events stay in the log, under the name they were stored with."""
+
+
+# About who a mail went to, by whoever sent it.
+SENT = ("pan_sent", "pan_reminder")
+
+
 class SignOcaRequestLog(models.Model):
     """What happened to a request. Events are added by the module, never changed."""
 
@@ -12,6 +20,7 @@ class SignOcaRequestLog(models.Model):
 
     action = fields.Selection(
         selection_add=[
+            ("pan_sent", "Invitation sent"),
             ("pan_reminder", "Reminder sent"),
             ("pan_completed", "Completed"),
             ("pan_saved", "Filled in"),
@@ -20,16 +29,18 @@ class SignOcaRequestLog(models.Model):
             ("pan_expired", "Expired"),
         ],
         ondelete={
-            "pan_reminder": "cascade",
-            "pan_completed": "cascade",
-            "pan_saved": "cascade",
-            "pan_changed": "cascade",
-            "pan_refused": "cascade",
-            "pan_expired": "cascade",
+            "pan_sent": keep,
+            "pan_reminder": keep,
+            "pan_completed": keep,
+            "pan_saved": keep,
+            "pan_changed": keep,
+            "pan_refused": keep,
+            "pan_expired": keep,
         },
     )
     uid = fields.Many2one(ondelete="restrict")
     access_token = fields.Char(groups=NO_ACCESS)
+    pan_note = fields.Char(string="Details")
     pan_user_agent = fields.Char(string="Browser")
     pan_latitude = fields.Float(string="Latitude", digits=(10, 7))
     pan_longitude = fields.Float(string="Longitude", digits=(10, 7))
@@ -52,7 +63,11 @@ class SignOcaRequestLog(models.Model):
             for vals in vals_list:
                 vals.setdefault("pan_user_agent", agent)
                 # The signing link runs as superuser: write down who was logged in.
-                if vals.get("signer_id") and self.env.uid == SUPERUSER_ID:
+                if (
+                    vals.get("signer_id")
+                    and vals.get("action") not in SENT
+                    and self.env.uid == SUPERUSER_ID
+                ):
                     signer = self.env["sign.oca.request.signer"].browse(
                         vals["signer_id"]
                     )
@@ -74,6 +89,8 @@ class SignOcaRequestLog(models.Model):
     def _pan_who(self):
         """The signer or user of an event, and the login when that is someone else's."""
         self.ensure_one()
+        if self.action in SENT:
+            return self.partner_id.name or ""
         partner = self.signer_id.partner_id or self.partner_id
         name = partner.name or ""
         user = self.uid

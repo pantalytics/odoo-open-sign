@@ -44,11 +44,12 @@
         <field name="target">new</field>
         <field name="context">{'pan_sign_no_record': True}</field>
     </record>
-    <menuitem
-        id="pan_sign_send_document_menu"
-        name="Send a document"
-        parent="sign_oca.sign_oca_root_menu"
-        action="pan_sign_send_document_action"
-        sequence="10"
-    />
+    <data noupdate="1">
+        <record id="pan_sign_send_document_menu" model="ir.ui.menu" forcecreate="0">
+            <field name="name">Send a document</field>
+            <field name="parent_id" ref="sign_oca.sign_oca_root_menu" />
+            <field name="action" ref="pan_sign_send_document_action" />
+            <field name="sequence" eval="10" />
+        </record>
+    </data>
 </odoo>
