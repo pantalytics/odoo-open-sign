@@ -57,30 +57,35 @@ class PanSignSend(models.TransientModel):
         string="Signing order",
         help="Each signer is asked once the one before has signed. Off: everyone at once.",
     )
-    open_request_ids = fields.Many2many(
-        "sign.oca.request", compute="_compute_open_request_ids"
-    )
+    has_open = fields.Boolean(compute="_compute_has_open")
     cancel_open = fields.Boolean(
         string="Cancel the earlier request",
         help="It is still waiting for signatures. Its link stops working.",
     )
 
     @api.depends("res_model", "res_id")
-    def _compute_open_request_ids(self):
+    def _compute_has_open(self):
         for wizard in self:
-            wizard.open_request_ids = wizard._open_requests()
+            wizard.has_open = bool(wizard._open_requests())
 
     def _open_requests(self):
-        """What this user sent about the record before and may cancel."""
+        """What is still open about the record and this user may cancel: their own, or
+        everyone's when they may change a record that has one request at a time."""
+        Request = self.env["sign.oca.request"]
         if not self.res_model or not self.res_id:
-            return self.env["sign.oca.request"]
-        requests = self.env["sign.oca.request"].search(
-            [
-                ("record_ref", "=", f"{self.res_model},{self.res_id}"),
-                ("state", "=", "0_sent"),
-            ]
-        )
-        return requests._filtered_access("write")
+            return Request
+        domain = [
+            ("record_ref", "=", f"{self.res_model},{self.res_id}"),
+            ("state", "=", "0_sent"),
+        ]
+        record = self.env[self.res_model].browse(self.res_id)
+        if (
+            hasattr(record, "_pan_sign_replaces_open")
+            and record._pan_sign_replaces_open()
+            and record.has_access("write")
+        ):
+            return Request.sudo().search(domain)
+        return Request.search(domain)._filtered_access("write")
 
     @api.model
     def default_get(self, fields_list):

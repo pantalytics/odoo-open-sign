@@ -387,6 +387,17 @@ const blue = (r, g, b) => b - Math.max(r, g) > 40;
         const sent = await odoo.search("mail.notification", [["mail_message_id", "=", message.id], ["res_partner_id", "=", own.id]], ["notification_type"]);
         check(sent.length, "the invitation reaches nobody");
     });
+    await report.scenario("S30", "The question for the location is left open: signs all the same", () =>
+        visit(async ({page, url}) => {
+            await page.addInitScript(() => {
+                navigator.geolocation.getCurrentPosition = () => {};
+            });
+            await open(page, url);
+            await fillSignature(page);
+            await button(page).click();
+            await heading(page).waitFor({timeout: 20000});
+        })
+    );
     await browser.close();
     report.end();
 })().catch((error) => {

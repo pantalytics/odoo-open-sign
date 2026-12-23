@@ -168,3 +168,23 @@ class TestOrderHttp(SignerCase, HttpCase):
         again = self.rpc(f"/sign_oca/sign/{signer.id}/{signer.access_token}", items={})
         self.assertEqual(again["type"], "ir.actions.act_url")
         self.assertEqual(signer.signed_on, done)
+
+    def test_one_person_signs_for_two(self):
+        request = self.send([self.signer_a, self.signer_a])
+        first, second = request.signer_ids
+        self.assertNotEqual(first.access_token, second.access_token)
+        self.sign(first)
+        self.assertEqual(request.state, "0_sent")
+        self.sign(second)
+        self.assertEqual(request.state, "2_signed")
+
+    def test_a_document_name_is_text(self):
+        name = "<b>Lease</b> 契約 عقد 🙂 " + "x" * 500
+        request = self.send(self.signer_a, name=name)
+        signer = request.signer_ids
+        page = f"/sign_oca/document/{signer.id}/{signer._portal_ensure_token()}"
+        self.assertNotIn("<b>Lease", self.url_open(page).text)
+        self.sign(signer)
+        self.assertNotIn("<b>Lease", self.url_open(page).text)
+        signed = self.url_open(f"/pan_sign/signed/{signer.id}/{signer.access_token}")
+        self.assertEqual(signed.content[:5], b"%PDF-")

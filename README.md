@@ -17,7 +17,10 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
   already on the record, or takes an upload.
 - **Fields placed for you.** Signature, name and date per signer, either on
   a signature page added at the end (the default) or along the bottom of the
-  last page. Up to four signers, each with their own fields.
+  last page. Up to four signers, each with their own fields. They land where the
+  signer saw them, also on pages that are turned, cropped or an odd size.
+- **Everyone at once, or in order.** With Signing order on, each signer gets the
+  mail once the one before has signed. Reminders go to whose turn it is.
 - **Mails on the record.** The invitation, reminders and the signed copy go
   out as notifications on the source record (a `mail.template` each, which
   you can edit), so they thread there and carry its reply-to. A mail module
@@ -42,6 +45,9 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
   places the fields; only the responsible (or a Sign manager) changes one. A
   template can be for some people or groups only, and carries tags, a message
   and for how many days a request made from it is valid.
+- **A quotation that changes.** When the lines, prices, customer or terms change after
+  sending, the quotation says so. Sending again cancels the earlier request, and so do
+  cancelling and deleting the quotation, so an old price is not signed.
 - **Valid until.** After that day nobody can sign, the request is
   cancelled with a line in its log, and the sender gets a mail.
 
@@ -80,7 +86,6 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
 
 ## Not there yet
 
-- Signers are asked all at once, not one after the other.
 - No proof of identity by SMS or itsme.
 - No fields to choose from a list, no radio buttons, no stamp.
 - No public link that anyone can sign.
@@ -104,6 +109,7 @@ repository depends on it and adds:
 | Start a request | From a template, or a list action that makes requests without signers | From the record, with report or PDF, signers and fields filled in |
 | Date field | No | Yes, written by the server with the day of signing |
 | Mails | `message_notify` with no record | Editable templates, posted on the source record |
+| Signing order | No | Yes, per request or template |
 | Reminders | No | Cron plus a button |
 | Signed document | Stays on the request | Attachment and chatter post on the record, mailed with the audit trail |
 | Audit trail | A QWeb certificate report (needs wkhtmltopdf) | A page appended to the signed PDF, drawn with reportlab |
@@ -116,9 +122,12 @@ This is a **simple electronic signature** in the sense of eIDAS
 (Regulation (EU) No 910/2014, article 3(10)). It is not an advanced or a
 qualified electronic signature: the signer is identified only by holding the
 link that was mailed to their address, and there is no certificate or
-qualified signature device. A simple electronic signature is admissible as
-evidence in court (article 25(1)), and for most quotations, orders and
-commercial agreements that is enough. For contracts the law requires to be
+qualified signature device. A court may not refuse a simple electronic signature as
+evidence only because it is electronic (article 25(1)); how much it proves is up to
+the court. In the Netherlands it counts as a handwritten one when the way of signing is
+reliable enough for what it is used for (article 3:15a of the Civil Code). For most
+quotations and orders that is so; when much depends on who signed, use an advanced or
+qualified signature. For contracts the law requires to be
 in writing with a qualified signature, use a qualified trust service.
 
 The audit trail page records:
@@ -140,8 +149,10 @@ It proves that someone who had the link mailed to that address signed at that
 time, from that IP address. It does not prove who was at the keyboard. The IP
 address is the one Odoo sees: behind a proxy, turn on `proxy_mode`.
 
-`sign_oca` also keeps its own hash chain over the signatures
-(`inalterable_hash`) so a later change to a signed request shows as altered.
+The request compares its files with these hashes, and the signatures with the hash chain
+`sign_oca` keeps over them (`inalterable_hash`), each time it is opened. A file or a
+signature that was changed outside Odoo shows as a red line. Someone who changes the
+file and its hash in the database is not noticed there; the mailed copy still shows it.
 
 The audit trail is not cryptographically sealed into the PDF (no PAdES
 signature on the file). Integrity rests on the hashes above, printed on the
@@ -174,6 +185,8 @@ one.
 | `pan_sign_sale/` | Bridge that installs itself with Sales: the button and smart button on quotations |
 | `tools/ci_test.sh` | Installs both modules next to OCA/sign and runs their tests, on Docker or a local Odoo source |
 | `tools/ci_version_bump.sh` | Fails when a module changed and its version did not go up |
+| `tools/e2e/` | The signer and the sender in a real browser, and where fields land on odd pages |
+| `docs/SCENARIOS.md` | What people do with it, what has to happen, and how each is covered |
 | `docs/screenshots/` | The signer page (`signer-page.png`) and the signature dialog, draw or type (`signer-signature-dialog.png`) |
 
 ## Running the tests
@@ -182,6 +195,13 @@ one.
 tools/ci_test.sh                                  # Docker: odoo:19.0 + postgres:16
 ODOO_SRC=~/odoo ODOO_PYTHON=~/venv/bin/python \
   OCA_SIGN=~/oca/sign tools/ci_test.sh            # a local Odoo source
+```
+
+In a browser, on a test database with both modules and `admin` / `admin` (it leaves its
+contacts and requests there; needs node with playwright, and `pdftoppm`):
+
+```bash
+tools/e2e/run.sh http://127.0.0.1:8069 mydatabase
 ```
 
 ## Licence

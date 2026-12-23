@@ -80,3 +80,32 @@ class TestSaleSign(TransactionCase):
         request = self.send()
         self.order.unlink()
         self.assertEqual(request.state, "3_cancel")
+
+    def test_a_colleague_sends_it_again(self):
+        """One quotation, one price to sign, whoever sent the first."""
+        first = self.send()
+        colleague = self.env["res.users"].create(
+            {
+                "name": "Colleague",
+                "login": "sign_colleague",
+                "email": "colleague@example.com",
+                "group_ids": [
+                    (4, self.env.ref("sales_team.group_sale_salesman_all_leads").id),
+                    (4, self.env.ref("sign_oca.sign_oca_group_user").id),
+                ],
+            }
+        )
+        order = self.order.with_user(colleague)
+        action = order.action_pan_sign_send()
+        wizard = (
+            self.env["pan.sign.send"]
+            .with_user(colleague)
+            .with_context(**action["context"])
+            .create({})
+        )
+        self.assertTrue(wizard.has_open and wizard.cancel_open)
+        with patch.object(
+            type(wizard), "_pan_render_report", return_value=sample_pdf()
+        ):
+            wizard.action_send()
+        self.assertEqual(first.state, "3_cancel")

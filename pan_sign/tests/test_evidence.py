@@ -67,6 +67,12 @@ class TestEvidence(RightsCase, TransactionCase):
         with self.assertRaises(UserError):
             self.signer.action_sign(self.values(signature=value))
 
+    def test_a_required_field_left_empty_does_not_sign(self):
+        for value in ("", "   ", False):
+            with self.subTest(value=value), self.assertRaises(UserError):
+                self.signer.action_sign(self.values(text=value))
+        self.assertFalse(self.signer.signed_on)
+
     def kept_image(self):
         value = next(
             i["value"]

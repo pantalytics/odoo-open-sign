@@ -1,0 +1,159 @@
+# Scenarios
+
+What people do with Sign Pro, on purpose and by accident, and what has to happen.
+
+How it is covered: `unit` and `http` are Odoo tests (`tools/ci_test.sh`), `browser` is
+`tools/e2e/run.sh` with the same id, `by hand` was done once on 2026-12-23 and has no
+script here, `✗` was not run, with the reason.
+
+## Sending
+
+| Id | Who | What | Expected | Covered |
+|---|---|---|---|---|
+| B01 | Sender | Upload a PDF, pick a signer, press Send twice fast | One request, one mail, the request opens | browser |
+| B02 | Sender | Two signers, Signing order on | Only the first is asked | browser |
+| B03 | Sender | A file with one space | "This file is not a PDF", window stays open | browser |
+| B04 | Sender | A picture called .pdf | The same | browser |
+| B05 | Sender | A PDF cut in half | "damaged or has a password", window stays open | browser |
+| A01 | Sender | A file of zero bytes | Refused | by hand |
+| A02 | Sender | A PDF with a password, or with an owner password only | Refused, says what to do | by hand |
+| A03 | Sender | A PDF already on the record | That file is sent | unit |
+| A04 | Sender | Fields on the last page | No page added | unit |
+| B09 | Sender | Place a field by hand and drag it | Kept where it was dropped, signs | browser |
+| A05 | Sender | A field on a page the document does not have | Refused | unit |
+| A06 | Sender | A field too small to fill in | Refused | unit |
+| A07 | Sender | A signer without an email address | Refused, names the signer | unit |
+| A08 | Sender | A signer who is an archived contact | Refused, names the signer | unit |
+| A09 | Sender | The same person twice | Two links, both have to sign | http |
+| A10 | Sender | HTML, Chinese, Arabic, emoji and 500 letters in the document name | Shown as text, signs, downloads | http |
+| S29 | Sender | Signs as well | Gets a mail like the others | browser |
+| A11 | Sender | May read the record but not post on it | Mails and PDF stay on the request | unit |
+| A12 | Sender | Loses rights on the record before it is signed | The rights at sending count | unit |
+| A13 | Sender | Sends from a record of another company | The request has the company of the record | unit |
+
+## The page of the signer
+
+| Id | Who | What | Expected | Covered |
+|---|---|---|---|---|
+| S01 | Signer, no login | Type a signature, Sign, download | Signed PDF with audit trail, signature in place | browser |
+| S02 | Signer | Draw with the mouse | The drawing is in the PDF | browser |
+| S03 | Signer | A phone of 390 px, by touch | Fits the screen, draws, signs | browser |
+| S04 | Signer | Opens the link again after signing | Thank you page and download | browser |
+| S05 | Signer | Signs in two tabs | One signature, second tab shows it is signed | browser |
+| S06 | Signer | Double click on Sign | One signature | browser |
+| S07 | Signer | Offline when pressing Sign | Told; works once back, nothing to fill in again | browser |
+| S08 | Signer | Signed, but the answer got lost | Sign again shows it is signed | browser |
+| S09 | Signer | Back after signing | Not asked to sign again | browser |
+| S10 | Signer | Refresh half way | Starts again, signs | browser |
+| S11 | Signer | Fills in nothing | No Sign button | browser |
+| S12 | Signer | An empty drawing; Esc in the window | Nothing filled in | browser |
+| S13 | Signer | Cancelled while the page is open | Told on Sign, nothing signed | browser |
+| S24 | Signer | Next past a checkbox; several signature fields | The box is not ticked; one drawing for all, each placed by a click | browser |
+| S27 | Signer | A slow line, presses Sign again | One signature | browser |
+| S28 | Signer | Types and presses Sign at once | The text is in the document | browser |
+| S30 | Signer | Leaves the question for the location open | Signs without a location | browser |
+| S17 | 王小明 | Signs | Types the name in letters that print | browser |
+| S18 | محمد علي | Signs | The same | browser |
+| S19 | Zoë Łukasz Ελένη Борис | Signs | Name printed as it is | browser |
+| S20 | A name with HTML and emoji | Signs | Shown as text, no script runs | browser |
+| S21 | A name of 500 letters | Signs with a shorter one | Signed | browser |
+| P20 | Signer | Letters that cannot be printed | Refused, says which | unit |
+| P21 | Signer | A required field left empty, sent past the page | Refused | unit |
+| P22 | Signer | A signature that is empty or no image | Refused | unit, http |
+| P23 | Signer | A photo of a signature, or a huge one | Made smaller, or refused | unit |
+| P24 | Signer | Long text | Printed smaller, or refused | unit |
+| P25 | Signer | Changes the place or the rules of a field | Ignored | unit |
+| P26 | Signer in Auckland, server in UTC | Signs in the morning | The date is that of the signer | unit |
+| P27 | Signer with a Chinese or Arabic language | Signs | The date is in digits | unit |
+| P28 | Signer | Safari on a real iPhone | Signs | ✗ no device here |
+| P29 | Signer | A screen reader | Can sign | ✗ not tried; the PDF viewer is pdf.js as sign_oca has it |
+
+## Links
+
+| Id | Who | What | Expected | Covered |
+|---|---|---|---|---|
+| S14 | Anybody | A link with another token, of another signer, of a cancelled request | No page, no document | browser |
+| S15 | Signer | After the last day | Says until when it could be signed | browser |
+| B10 | Signer | Address changed, reminder sent | New link; the old one points to the last mail | browser |
+| L01 | Signer | Still had the old page open | Told on Sign, nothing signed | http |
+| L02 | Colleague with a login | Opens a forwarded link | Signs as that signer; the log names the user | http |
+| L03 | Signer | Answers the mail | The link is not kept in the chatter | unit |
+| L04 | Mail program | Rewrites the link, mails in mails, a file made to be slow | Taken out, in time | unit |
+| L05 | Sender, administrator | Look for the link in Odoo | Not readable | unit |
+| L06 | Visitor | Claims another IP address | The log has the real one | http |
+
+## Several signers
+
+| Id | Who | What | Expected | Covered |
+|---|---|---|---|---|
+| S25 | Two signers | Press Sign at the same moment | Both are in the PDF | browser |
+| S26 | Two signers in order | First, then second | The second is asked after the first | browser |
+| O01 | Second in line | Uses the link too early | "It is not your turn yet", no document | http |
+| O02 | Second in line | Reminders | Go to whose turn it is only | unit |
+| O03 | Second in line | Contact archived by then | The first can sign; the sender is told | http |
+| O04 | Sender | Changes the order after sending | Refused | unit |
+| O05 | Sender | A template with an order | Asked in that order | unit |
+| O06 | One of two | Signs | Not complete until both have | http |
+
+## Refusing, reminding, expiring
+
+| Id | Who | What | Expected | Covered |
+|---|---|---|---|---|
+| S16 | Signer | Refuses with HTML in the reason, double click | Refused once, reason shown as text | browser |
+| R01 | Signer | Refuses without the link or a closed request | Not possible | http |
+| R02 | Cron | Not due, due, at the maximum | None, one, none | unit |
+| R03 | Cron | Runs twice | One reminder | unit |
+| R04 | Cron | One request fails | The others are reminded | unit |
+| R05 | Cron | 5000 open requests | Half a second when none is due, 4 seconds for 100 mails | by hand |
+| R06 | Cron | Past the last day | Cancelled, the sender is told | unit |
+| R07 | Sender in Auckland | Valid until today | Until the end of that day there | unit |
+| R08 | Cron | Killed half way | Goes on next time | ✗ not simulated; each request has its own savepoint, not its own commit |
+
+## The document
+
+| Id | What | Expected | Covered |
+|---|---|---|---|
+| P01-P14 | A4, A3, Letter on its side, a receipt, turned 90, 180, 270 and -90, a page that does not start at zero, cropped, and those together | Signature and text upright, where the signer saw them | browser |
+| D01 | The same for turned, cropped and shifted pages at once | The same | http |
+| S22 | 200 pages | Start goes to the field; signed with every page | browser |
+| S23 | A PDF with form fields | Nothing to type in them; what was in them stays | browser |
+| D02 | One byte of the document changed in the database | A red line on the request | unit |
+| D03 | The document, its fields or signers changed in Odoo | Refused, for administrators too | unit |
+| D04 | The log changed or deleted | Refused | unit |
+| D05 | A PDF with a digital signature in it | Signs; the earlier signature no longer verifies | ✗ not tried |
+
+## Templates
+
+| Id | Who | What | Expected | Covered |
+|---|---|---|---|---|
+| B11 | Sender | Template changed, archived and deleted after sending | The request stays as sent | browser |
+| T01 | Another user | Changes somebody's template | Refused | unit |
+| T02 | Another user | A template for some people only | Not seen | unit |
+| T03 | Sender | Tags, message and days of the template | On the request | unit |
+
+## Quotations
+
+| Id | Who | What | Expected | Covered |
+|---|---|---|---|---|
+| Q01 | Sales | Send for signature | The quotation is printed, the customer asked | unit |
+| B06 | Sales | Changes the price after sending | A warning; Send again cancels the first link | browser |
+| B07 | Sales | Cancels the quotation | The link does not sign any more | browser |
+| Q02 | Sales | Deletes the quotation | The same | unit |
+| Q03 | A colleague | Sends it again | The first request is cancelled too | unit |
+| B08 | Customer | Signs | The signed PDF is in the chatter | browser |
+| Q04 | Customer | Signs, and also accepts in the portal | Two signatures; reminders stop | ✗ reminders go on until the request is signed or cancelled |
+
+## Rights and running it
+
+| Id | Who | What | Expected | Covered |
+|---|---|---|---|---|
+| G01 | User without rights, other company | Looks for requests and files | Nothing | unit |
+| G02 | Sign user | Changes what somebody else sent | Refused | unit |
+| G03 | Signer with a login | Sees a draft | Not shown | unit |
+| G04 | Anybody | Downloads by guessing a number | 404 | http |
+| G05 | Administrator | Deletes a request that was sent | Refused | unit |
+| U01 | Administrator | Upgrades from 19.0.1.4.1 with open, half signed and signed requests | All go on; links keep working | by hand |
+| U02 | Administrator | Uninstalls and installs again | The log stays, sending works | by hand |
+| U03 | Administrator | Deleted or changed a mail template or role, then upgrades | Stays that way | unit |
+| U04 | admin and demo | Every menu of Sign and Sales, and one record in each | No error | by hand |
+| B12 | Sender | All screens above | No script errors | browser |

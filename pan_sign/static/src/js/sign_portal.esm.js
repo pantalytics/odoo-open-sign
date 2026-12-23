@@ -6,6 +6,9 @@ import {patch} from "@web/core/utils/patch";
 // Form fields of the PDF itself are shown as they are: what is typed in them on the
 // screen would not be in the signed document.
 const SHOW_ONLY = 1;
+// The browser asks whether the page may know the location. Who leaves that question
+// open still signs, without a location.
+const LOCATION_WAIT = 8000;
 document.addEventListener("webviewerloaded", (ev) => {
     ev.detail.source.PDFViewerApplicationOptions.set("annotationMode", SHOW_ONLY);
 });
@@ -39,7 +42,10 @@ patch(SignOcaPdfPortal.prototype, {
         const button = ev.target;
         button.disabled = true;
         try {
-            const position = await this.getLocation();
+            const position = await Promise.race([
+                this.getLocation(),
+                new Promise((resolve) => setTimeout(resolve, LOCATION_WAIT)),
+            ]);
             const coords = (position && position.coords) || {};
             const action = await this.rpc(
                 `/sign_oca/sign/${this.signer_id}/${this.access_token}`,
