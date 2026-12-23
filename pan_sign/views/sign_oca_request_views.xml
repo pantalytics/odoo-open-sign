@@ -74,6 +74,11 @@
                         <field name="pan_completed_on" />
                         <field name="pan_signed_attachment_id" />
                         <field name="pan_file_hash" />
+                        <field
+                            name="pan_original_pdf"
+                            filename="filename"
+                            invisible="not pan_original_pdf"
+                        />
                         <field name="pan_original_hash" />
                         <field name="pan_signed_hash" />
                     </group>

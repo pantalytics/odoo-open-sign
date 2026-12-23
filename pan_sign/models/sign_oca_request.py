@@ -20,6 +20,7 @@ STATUS_FIELDS = {
     "pan_imported",
     "pan_last_sent",
     "pan_original_hash",
+    "pan_original_pdf",
     "pan_reminder_count",
     "pan_signed_attachment_id",
     "pan_signed_hash",
@@ -54,6 +55,12 @@ class SignOcaRequest(models.Model):
     pan_message = fields.Html(string="Message", sanitize=True)
     pan_original_hash = fields.Char(
         string="Original document SHA-256", copy=False, readonly=True
+    )
+    pan_original_pdf = fields.Binary(
+        string="Document as sent",
+        copy=False,
+        readonly=True,
+        help="The document gets the signatures on it; this one stays as it went out.",
     )
     pan_signed_hash = fields.Char(
         string="Signed document SHA-256", copy=False, readonly=True
@@ -144,6 +151,18 @@ class SignOcaRequest(models.Model):
             ):
                 raise UserError(self.env._("A sent request can no longer change."))
         return super().write(vals)
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_except_sent(self):
+        """The log goes with its request, so what was sent or signed stays."""
+        if self.env.su:
+            return
+        for record in self.sudo():
+            signed = any(record.signer_ids.mapped("signed_on"))
+            if record.state in ("0_sent", "2_signed") or signed:
+                raise UserError(
+                    self.env._("A request that was sent or signed cannot be deleted.")
+                )
 
     def cancel(self):
         self.check_access("write")
@@ -298,12 +317,7 @@ class SignOcaRequest(models.Model):
 
     def action_send(self, sign_now=False, message=""):
         self.check_access("write")
-        managed = self.filtered("pan_managed")
-        for record in self - managed:
-            super(SignOcaRequest, record.sudo()).action_send(
-                sign_now=sign_now, message=message
-            )
-        for record in managed:
+        for record in self:
             if record.state != "1_draft":
                 continue
             source = record._pan_source_record()
@@ -313,8 +327,10 @@ class SignOcaRequest(models.Model):
             record._set_action_log("validate")
             vals = {
                 "state": "0_sent",
+                "pan_managed": True,
                 "pan_last_sent": fields.Datetime.now(),
                 "pan_original_hash": pdf_pages.sha256(record._pan_document()),
+                "pan_original_pdf": base64.b64encode(record._pan_document()),
             }
             if message:
                 vals["pan_message"] = message

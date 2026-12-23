@@ -80,7 +80,7 @@ class SignOcaRequest(models.Model):
             ],
             "event_header": [_("When"), _("What"), _("Who"), _("IP")],
             "footer": _(
-                "The hashes are of the files kept in Odoo: the document as sent, and as signed before this page was added."
+                "The hashes are of the files kept in Odoo: the document as sent, and the signed document before this page was added."
             ),
         }
         return pdf_pages.audit_trail_page(
@@ -142,10 +142,9 @@ class SignOcaRequest(models.Model):
         self.ensure_one()
         request = self.sudo()
         if request.state == "2_signed":
-            pdf = request.with_context(bin_size=False).pan_signed_pdf
-            return (
-                self._pan_signed_name(),
-                base64.b64decode(pdf) if pdf else request._pan_document(),
-            )
+            kept = request.with_context(bin_size=False).pan_signed_pdf
+            # Signed before the request kept its own copy: the one on the record.
+            pdf = base64.b64decode(kept or b"") or request.pan_signed_attachment_id.raw
+            return self._pan_signed_name(), pdf or request._pan_document()
         name = self.name if self.name.lower().endswith(".pdf") else f"{self.name}.pdf"
         return name, request._pan_document()

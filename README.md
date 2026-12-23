@@ -56,9 +56,11 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
   opens it from their inbox. (A system administrator can read the mail queue.)
 - **A sent request is fixed.** Its document, fields, signers and status
   change by signing, refusing or cancelling only, not by editing a record or
-  its attachment. The log is added to and never changed, by administrators
-  either. Someone with access to the database or the server can change
-  anything; the hashes below are how that shows.
+  its attachment, and it cannot be deleted. The log is added to and never
+  changed, by administrators either. Someone with access to the database or
+  the server can change anything; the hashes below are how that shows.
+- **A signer fills in values, nothing else.** Where a field sits, on which page
+  and whether it is required stay as they were sent.
 - **The file on the record is a copy.** The signed PDF with its audit trail
   is kept with the request too, and that is the one the link downloads.
 
@@ -88,7 +90,6 @@ repository depends on it and adds:
 | Reminders | No | Cron plus a button |
 | Signed document | Stays on the request | Attachment and chatter post on the record, mailed with the audit trail |
 | Audit trail | A QWeb certificate report (needs wkhtmltopdf) | A page appended to the signed PDF, drawn with reportlab |
-| What the browser can change | The whole field, position included | Only the value; position, page and required stay as sent |
 | User agent in the log | No | Yes |
 | Refuse to sign | No | Yes, with a reason |
 
@@ -109,7 +110,8 @@ The audit trail page records:
   sender and the company;
 - when the request was created and when the last signature completed it;
 - the SHA-256 of the document as sent (with the signature page) and of the
-  signed document before this page was added. Both are of files Odoo keeps;
+  signed document before this page was added. Odoo keeps both files with the
+  request;
 - per signer: name, the email address the link went to, signing time (UTC),
   IP address and browser user agent;
 - every event in order: created, sent, viewed, reminders, signed,

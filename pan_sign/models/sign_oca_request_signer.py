@@ -27,7 +27,7 @@ EVIDENCE_FIELDS = {
     "signed_on",
 }
 # Who signs what: fixed once the request is sent.
-IDENTITY_FIELDS = {"partner_id", "request_id", "role_id"}
+IDENTITY_FIELDS = {"partner_id", "request_id", "role_id", "sequence_id"}
 MAX_TEXT = 1000
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
@@ -226,7 +226,7 @@ class SignOcaRequestSigner(models.Model):
     # -- on the page -------------------------------------------------------
 
     def _get_pdf_page_text(self, item, box):
-        # What the signer typed is text, not the markup a reportlab paragraph reads.
+        # Printed as the signer typed it.
         value = item["value"] and escape(str(item["value"]))
         return super()._get_pdf_page_text(dict(item, value=value), box)
 

@@ -1,11 +1,12 @@
 import base64
+import hashlib
 import json
 
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 from odoo.tools import mute_logger
 
-from .common import PanSignCase, SignerCase
+from .common import PanSignCase, SignerCase, signature_png
 
 USER = "sign_oca.sign_oca_group_user"
 MANAGER = "sign_oca.sign_oca_group_manager"
@@ -51,6 +52,15 @@ class RightsCase(PanSignCase):
         cls.request = env["sign.oca.request"].browse(wizard.action_send()["res_id"])
         cls.signer = cls.request.signer_ids.filtered(
             lambda s: s.partner_id == cls.sam.partner_id
+        )
+
+    def sign_all_fields(self, signer):
+        values = {"signature": signature_png(), "text": "Sam"}
+        signer.action_sign(
+            {
+                key: dict(item, value=values.get(item["field_type"]))
+                for key, item in signer.request_id.signatory_data.items()
+            }
         )
 
     def data_file(self, field="data"):
@@ -128,6 +138,41 @@ class TestRights(RightsCase, TransactionCase):
         self.assertTrue(messages)
         for signer in self.request.signer_ids:
             self.assertNotIn(signer.access_token, "".join(messages.mapped("body")))
+
+    def test_every_request_goes_out_the_same_way(self):
+        """Turning Sign Pro off on a draft does not put the link in a message."""
+        draft = self.request.copy(
+            {"signatory_data": self.request.signatory_data, "user_id": self.ann.id}
+        )
+        draft.with_user(self.ann).write({"pan_managed": False})
+        draft.with_user(self.ann).action_send()
+        self.assertTrue(draft.pan_managed)
+        bodies = "".join(
+            self.env["mail.message"].with_user(self.ann).search([]).mapped("body")
+        )
+        for signer in draft.signer_ids:
+            self.assertTrue(signer.access_token)
+            self.assertNotIn(signer.access_token, bodies)
+
+    def test_a_sent_request_is_not_deleted(self):
+        draft = self.request.copy()
+        draft.with_user(self.admin).unlink()
+        with self.assertRaises(UserError):
+            self.request.with_user(self.admin).unlink()
+        self.sign_all_fields(self.signer)
+        self.request.cancel()
+        with self.assertRaises(UserError):
+            self.request.with_user(self.admin).unlink()
+
+    def test_the_document_as_sent_is_kept(self):
+        sent = base64.b64decode(self.request.data)
+        self.sign_all_fields(self.signer)
+        original = base64.b64decode(self.request.pan_original_pdf)
+        self.assertEqual(original, sent)
+        self.assertNotEqual(base64.b64decode(self.request.data), original)
+        self.assertEqual(
+            hashlib.sha256(original).hexdigest(), self.request.pan_original_hash
+        )
 
     def test_only_the_signer_signs(self):
         self.assertEqual(
