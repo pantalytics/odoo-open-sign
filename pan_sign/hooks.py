@@ -11,6 +11,18 @@ def post_init_hook(env):
     )
     decide_where_to_post(env)
     clean_messages(env)
+    open_to_administrators(env)
+
+
+def open_to_administrators(env):
+    """Sign for who sets up this Odoo, as long as nobody has it: without this the app
+    is in nobody's menu after installing it."""
+    users = env["res.users"].search([("share", "=", False)])
+    if not any(u.has_group("sign_oca.sign_oca_group_user") for u in users):
+        administrators = users.filtered(lambda u: u.has_group("base.group_system"))
+        administrators.write(
+            {"group_ids": [(4, env.ref("sign_oca.sign_oca_group_admin").id)]}
+        )
 
 
 def decide_where_to_post(env):

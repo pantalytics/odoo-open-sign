@@ -3,9 +3,10 @@ import base64
 from lxml import etree
 
 from odoo.modules.module import Manifest
-from odoo.tests import TransactionCase, tagged
+from odoo.tests import TransactionCase, new_test_user, tagged
 from odoo.tools.convert import convert_file
 
+from ..hooks import open_to_administrators
 from .common import PanSignCase, sample_pdf, signature_png
 
 # Records an administrator may delete: ours, and those of sign_oca that we write on.
@@ -61,6 +62,23 @@ class TestUpgrade(PanSignCase, TransactionCase):
         cron.interval_number = 6
         self.upgrade()
         self.assertEqual((invite.subject, cron.interval_number), ("Our own subject", 6))
+
+    def test_the_administrator_finds_sign_after_installing(self):
+        admin = self.env.ref("base.user_admin")
+        self.assertTrue(admin.has_group("sign_oca.sign_oca_group_admin"))
+        menu = self.env.ref("sign_oca.sign_oca_root_menu")
+        self.assertIn(
+            menu.id, self.env["ir.ui.menu"].with_user(admin).load_menus(False)
+        )
+        self.assertEqual(menu.web_icon, "pan_sign,static/description/icon.png")
+
+    def test_rights_handed_out_by_hand_stay_as_they_are(self):
+        group = self.env.ref("sign_oca.sign_oca_group_admin")
+        internal = self.env["res.users"].search([("share", "=", False)])
+        internal.write({"group_ids": [(3, group.id)]})
+        user = new_test_user(self.env, "signs", "sign_oca.sign_oca_group_user")
+        open_to_administrators(self.env)
+        self.assertFalse((internal - user).filtered(lambda u: u in group.all_user_ids))
 
     def test_the_send_buttons_of_a_template_open_the_same_window(self):
         template = self.env["sign.oca.template"].create({"name": "Contract"})

@@ -1,5 +1,6 @@
 from . import (
     ir_attachment,
+    ir_ui_menu,
     mail_message,
     pan_sign_mixin,
     pan_sign_tag,
