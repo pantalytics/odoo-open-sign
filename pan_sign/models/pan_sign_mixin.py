@@ -1,4 +1,4 @@
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class PanSignMixin(models.AbstractModel):
@@ -45,6 +45,43 @@ class PanSignMixin(models.AbstractModel):
         self.ensure_one()
         partner = self["partner_id"] if "partner_id" in self._fields else False
         return partner or self.env["res.partner"]
+
+    def _pan_sign_digest(self):
+        """What the printed record says, to notice that it changed after it was sent.
+        False: nobody is told."""
+        return False
+
+    def _pan_sign_changed(self, digest):
+        """Whether the record says something else than when ``digest`` was taken."""
+        return bool(digest) and digest != self._pan_sign_digest()
+
+    def _pan_sign_changed_text(self):
+        """What a signer reads instead of the document when the record changed."""
+        return self.env._("This document changed. Ask for a new one.")
+
+    def _pan_sign_replaces_open(self):
+        """Whether sending again takes the place of a request that is still open."""
+        return False
+
+    def _pan_sign_reminds(self):
+        """Whether signers of an open request about this record still get reminders."""
+        return True
+
+    def _pan_sign_cancel_open(self, reason):
+        """Nobody signs for a record that is cancelled or gone."""
+        for record in self:
+            requests = record.sudo()._pan_sign_requests()
+            for request in requests.filtered(
+                lambda r: r.state in ("0_sent", "1_draft")
+            ):
+                request._pan_cancel_for(record, reason)
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_pan_sign_cancel(self):
+        for record in self:
+            record._pan_sign_cancel_open(
+                self.env._("%(record)s was deleted.", record=record.display_name)
+            )
 
     def action_pan_sign_send(self):
         self.ensure_one()

@@ -5,7 +5,7 @@ from datetime import timedelta
 
 from markupsafe import Markup
 
-from odoo import api, fields, models
+from odoo import SUPERUSER_ID, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.http import request as http_request
 from odoo.tools import email_normalize_all
@@ -18,13 +18,18 @@ _logger = logging.getLogger(__name__)
 STATUS_FIELDS = {
     "current_hash",
     "pan_completed_on",
+    "pan_data_hash",
     "pan_file_hash",
     "pan_imported",
     "pan_last_sent",
     "pan_original_hash",
+    "pan_original_kept",
     "pan_original_pdf",
     "pan_posts_on_record",
+    "pan_printed",
+    "pan_record_digest",
     "pan_reminder_count",
+    "pan_replaces_open",
     "pan_signed_attachment_id",
     "pan_signed_hash",
     "pan_signed_pdf",
@@ -38,6 +43,7 @@ CONTENT_FIELDS = {
     "data",
     "filename",
     "name",
+    "pan_in_order",
     "pan_managed",
     "record_ref",
     "signatory_data",
@@ -47,8 +53,32 @@ CONTENT_FIELDS = {
 }
 
 
+def _name(record, field):
+    return record._fields[field]._description_string(record.env)
+
+
+def one_by_one(records):
+    """Each record without those before and after it in memory: a request has a document
+    and the pictures of its signatures, and Odoo reads up to a thousand at once."""
+    for record in records:
+        yield record.with_prefetch()
+        record.env.flush_all()
+        record.env.invalidate_all()
+
+
+class RecordReference(fields.Reference):
+    """Nothing, instead of an error, when the app of the record is not here any more."""
+
+    def convert_to_record(self, value, record):
+        if value and value.partition(",")[0] not in record.env:
+            return None
+        return super().convert_to_record(value, record)
+
+
 class SignOcaRequest(models.Model):
     _inherit = "sign.oca.request"
+
+    record_ref = RecordReference()
 
     pan_managed = fields.Boolean(
         string="Sent with Sign Pro",
@@ -62,6 +92,26 @@ class SignOcaRequest(models.Model):
         help="Whether the sender may post on the record. If not, the messages and the signed PDF stay on this request.",
     )
     pan_message = fields.Html(string="Message", sanitize=True)
+    pan_in_order = fields.Boolean(
+        string="Signing order",
+        help="Each signer is asked once the one before has signed. Off: everyone at once.",
+    )
+    pan_record_digest = fields.Char(
+        copy=False,
+        readonly=True,
+        help="What the record said when it was printed for this request.",
+    )
+    pan_printed = fields.Selection(
+        [("yes", "Yes"), ("no", "No")],
+        copy=False,
+        readonly=True,
+        help="Whether the document is a print of the record. Empty: made before this was kept.",
+    )
+    pan_replaces_open = fields.Boolean(
+        copy=False,
+        readonly=True,
+        help="Sending it cancels the earlier print of the record that is still open.",
+    )
     pan_original_hash = fields.Char(
         string="Original document SHA-256", copy=False, readonly=True
     )
@@ -70,6 +120,16 @@ class SignOcaRequest(models.Model):
         copy=False,
         readonly=True,
         help="The document gets the signatures on it; this one stays as it went out.",
+    )
+    pan_original_kept = fields.Boolean(
+        copy=False,
+        readonly=True,
+        help="Before 19.0.1.3.0 only the hash was kept.",
+    )
+    pan_data_hash = fields.Char(
+        copy=False,
+        readonly=True,
+        help="SHA-256 of the document with the signatures it has so far.",
     )
     pan_signed_hash = fields.Char(
         string="Signed document SHA-256", copy=False, readonly=True
@@ -114,6 +174,7 @@ class SignOcaRequest(models.Model):
 
     pan_can_edit = fields.Boolean(compute="_compute_pan_can_edit")
     pan_refusal = fields.Char(compute="_compute_pan_refusal", string="Refused by")
+    pan_altered = fields.Char(compute="_compute_pan_altered", string="Altered")
 
     @api.depends_context("uid")
     @api.depends("user_id")
@@ -127,6 +188,46 @@ class SignOcaRequest(models.Model):
             refused = record.sudo().signer_ids.filtered("pan_refused_on")[:1]
             parts = [refused.partner_id.name, refused.pan_refuse_reason]
             record.pan_refusal = ": ".join(p for p in parts if p) or False
+
+    @api.depends(
+        "state",
+        "data",
+        "pan_data_hash",
+        "pan_file_hash",
+        "pan_original_hash",
+        "pan_original_pdf",
+        "pan_signed_hash",
+        "pan_signed_pdf",
+    )
+    def _compute_pan_altered(self):
+        """The files that are not what they were when they were hashed: changed in the
+        database or on the disk, because Odoo itself does not let anyone."""
+        for record in self:
+            record.pan_altered = ", ".join(record._pan_altered_files()) or False
+
+    def _pan_altered_files(self):
+        self.ensure_one()
+        request = self.sudo().with_context(bin_size=False)
+        # A hash that is gone is as bad as another one, where there has to be one. What
+        # was sent or signed before this module, or in another app, never had it.
+        files = []
+        if request.pan_original_kept or request.pan_original_pdf:
+            files.append(("pan_original_pdf", request.pan_original_hash))
+        if request.pan_signed_pdf or request.pan_file_hash:
+            files.append(("pan_signed_pdf", request.pan_file_hash))
+        ours = request.pan_completed_on and not request.pan_imported
+        if request.state == "2_signed" and (ours or request.pan_signed_hash):
+            files.append(("data", request.pan_signed_hash))
+        altered = [
+            self.env._("Document") if field == "data" else _name(request, field)
+            for field, kept in files
+            if pdf_pages.sha256(base64.b64decode(request[field] or b"")) != kept
+        ]
+        if request._pan_document_replaced():
+            altered.append(self.env._("Document"))
+        signed = request.signer_ids.filtered("inalterable_hash")
+        altered += signed.filtered("altered_hash").mapped("partner_id.display_name")
+        return altered
 
     @api.depends("signer_ids")
     @api.depends_context("uid")
@@ -204,12 +305,84 @@ class SignOcaRequest(models.Model):
         self.ensure_one()
         return base64.b64decode(self.with_context(bin_size=False).data or b"")
 
+    def _pan_document_replaced(self):
+        """Whether an open request has another document than was sent, or than the last
+        signer left."""
+        self.ensure_one()
+        kept = self.sudo().pan_data_hash
+        if self.state != "0_sent" or (self.pan_imported and not kept):
+            return False
+        return pdf_pages.sha256(self.sudo()._pan_document()) != kept
+
+    def _pan_stopped(self):
+        """Why nobody can sign this open request, or False."""
+        self.ensure_one()
+        if self.state != "0_sent":
+            return False
+        if self._pan_document_replaced():
+            return self.env._(
+                "This document was changed after it was sent. Ask for a new one."
+            )
+        return self._pan_record_changed()
+
+    def _pan_record_changed(self):
+        """What to say when the record is not what was printed any more, or False."""
+        self.ensure_one()
+        record = self._pan_source_record()
+        # A record of an app that has nothing to do with Sign has no digest.
+        if hasattr(record, "_pan_sign_changed") and record._pan_sign_changed(
+            self.sudo().pan_record_digest
+        ):
+            return record._pan_sign_changed_text()
+        return False
+
     def _pan_is_expired(self):
         self.ensure_one()
         until = self.pan_valid_until
-        return bool(until and until < fields.Date.context_today(self))
+        # The day of whoever set it: the signer and the cron have no time zone here.
+        here = self.with_context(
+            tz=self.sudo().user_id.tz or self.env.context.get("tz")
+        )
+        return bool(until and until < fields.Date.context_today(here))
+
+    def _pan_visitor(self):
+        """The user behind a page of the portal that runs as superuser, or None."""
+        if self.env.uid != SUPERUSER_ID or not http_request:
+            return None
+        if not hasattr(http_request, "httprequest"):
+            return None
+        if http_request.session.uid == SUPERUSER_ID:
+            return None
+        user = self.env["res.users"].browse(http_request.session.uid or [])
+        return user or self.env.ref("base.public_user")
+
+    def _pan_cancel_for(self, record, reason):
+        """Its record is cancelled or gone, by a user or by a customer in the portal."""
+        self.ensure_one()
+        visitor = self._pan_visitor()
+        who = {}
+        if visitor:
+            partner = visitor.partner_id
+            if visitor._is_public():
+                partner = record._pan_sign_default_signers()[:1] or partner
+            who = {"partner_id": partner.id, "uid": visitor.id}
+            self._track_set_author(partner)
+        request = self.with_context(pan_log_as=who)
+        request.cancel()
+        request.message_post(
+            body=reason,
+            subtype_xmlid="mail.mt_note",
+            **({"author_id": who["partner_id"]} if who else {}),
+        )
+
+    def _set_action_log_vals(self, action, **kwargs):
+        who = self.env.context.get("pan_log_as") or {}
+        return super()._set_action_log_vals(action, **{**who, **kwargs})
 
     def _get_action_log_ip(self):
+        if self.env.context.get("pan_by_odoo"):
+            # The visitor is somebody else. This is what the cron has as well.
+            return "0.0.0.0"
         # The address Odoo itself uses: a proxy's word counts in proxy mode only.
         if not http_request or not hasattr(http_request, "httprequest"):
             return super()._get_action_log_ip()
@@ -239,6 +412,47 @@ class SignOcaRequest(models.Model):
         self.ensure_one()
         record = self._pan_source_record() if self.sudo().pan_posts_on_record else None
         return record or self.sudo()
+
+    def _pan_open_prints(self, record):
+        """The prints of a record that are still open and this user may cancel: their
+        own, or everyone's when they may change a record that has one at a time. Other
+        documents about the record are not in the way."""
+        domain = [
+            ("record_ref", "=", f"{record._name},{record.id}"),
+            ("state", "=", "0_sent"),
+            ("pan_printed", "in", (False, "yes")),
+            ("template_id", "=", False),
+        ]
+        if (
+            hasattr(record, "_pan_sign_replaces_open")
+            and record._pan_sign_replaces_open()
+            and record.has_access("write")
+        ):
+            return self.sudo().search(domain)
+        return self.search(domain)._filtered_access("write")
+
+    # -- whose turn it is --------------------------------------------------
+
+    def _pan_unsigned(self):
+        """Who has to sign now: everyone who has not, or the next one in line."""
+        self.ensure_one()
+        waiting = self.signer_ids.filtered(lambda s: not s.signed_on)
+        if self.pan_in_order:
+            waiting = waiting.sorted(lambda s: (s.pan_sequence, s.id))[:1]
+        return waiting
+
+    def _pan_invite_next(self):
+        """In order: the one before has signed, so the next one gets the link."""
+        self.ensure_one()
+        if not self.pan_in_order or self.state != "0_sent":
+            return
+        # Odoo asks, while it is the one before whose browser is here.
+        self.with_context(pan_by_odoo=True)._pan_invite(
+            self.with_context(pan_by_odoo=True)._pan_unsigned(),
+            "pan_sign.mail_template_sign_invite",
+            "pan_sent",
+        )
+        self.write({"pan_last_sent": fields.Datetime.now(), "pan_reminder_count": 0})
 
     # -- mails -------------------------------------------------------------
 
@@ -287,11 +501,30 @@ class SignOcaRequest(models.Model):
 
     def _pan_invite(self, signers, template_xmlid, action):
         """Mail the link, and write down which address it went to. A link is for one
-        address: when that changed, the signer gets a new one and the old one stops."""
+        address: when that changed, the signer gets a new one and the old one stops.
+        Odoo mails nobody who is archived and says nothing, so the sender is told."""
+        lost = signers.filtered(lambda s: not s._pan_has_address())
+        if lost:
+            names = ", ".join(lost.sudo().mapped("partner_id.display_name"))
+            self._pan_tell_sender(
+                self.env._("Not asked to sign: %s", names),
+                self.env._(
+                    "%(names)s cannot be mailed about %(document)s: the contact is archived or has no email address.",
+                    names=names,
+                    document=self.name,
+                ),
+            )
+        signers -= lost
+        if not signers:
+            return
         for signer in signers:
             own = signer.sudo()
             address = own.partner_id.email or own.pan_email
-            if email_normalize_all(address) != email_normalize_all(own.pan_email):
+            # In order, nobody was mailed the link before their turn.
+            mailed = own.pan_email or not self.pan_in_order
+            if mailed and email_normalize_all(address) != email_normalize_all(
+                own.pan_email
+            ):
                 own.access_token = str(uuid.uuid4())
             own.pan_email = address
             signer._set_action_log(action, pan_note=address)
@@ -344,6 +577,14 @@ class SignOcaRequest(models.Model):
                     names=", ".join(nobody.mapped("partner_id.display_name")),
                 )
             )
+        archived = signers.filtered(lambda s: not s.partner_id.active)
+        if archived:
+            raise UserError(
+                _(
+                    "These signers are archived contacts: %(names)s",
+                    names=", ".join(archived.mapped("partner_id.display_name")),
+                )
+            )
         if len(signers.role_id) < len(signers):
             raise ValidationError(_("Give every signer a role of their own."))
         used = {item.get("role_id") for item in self.signatory_data.values()}
@@ -365,15 +606,17 @@ class SignOcaRequest(models.Model):
             )
         if self._pan_is_expired():
             raise ValidationError(_("Valid until is in the past."))
+        if changed := self._pan_record_changed():
+            raise UserError(changed)
         pdf = self._pan_document()
         pages = pdf_pages.checked_page_count(self.env, pdf)
         if any(item["page"] > pages for item in self.signatory_data.values()):
             raise ValidationError(
                 _("A field is on a page the document does not have. Place it again.")
             )
-        boxes = pdf_pages.page_boxes(pdf)
+        sheets = pdf_pages.sheets(pdf)
         for item in self.signatory_data.values():
-            box = boxes[item["page"] - 1]
+            box = sheets[item["page"] - 1].box
             sample = (
                 "00/00/0000" if item.get("default_value") == pdf_pages.DATE else "Ab"
             )
@@ -397,6 +640,8 @@ class SignOcaRequest(models.Model):
                 source = source.with_env(self.env)
                 source.check_access("read")
             record.sudo()._pan_check_sendable()
+            if source and record.sudo().pan_replaces_open:
+                self._pan_open_prints(source).cancel()
             record._set_action_log("validate")
             vals = {
                 "state": "0_sent",
@@ -405,13 +650,18 @@ class SignOcaRequest(models.Model):
                 "pan_last_sent": fields.Datetime.now(),
                 "pan_original_hash": pdf_pages.sha256(record._pan_document()),
                 "pan_original_pdf": base64.b64encode(record._pan_document()),
+                "pan_original_kept": True,
+                "pan_data_hash": pdf_pages.sha256(record._pan_document()),
             }
             if message:
                 vals["pan_message"] = message
             record.sudo().write(vals)
+            # Who has a login finds the link in the portal, before their turn as well.
             for signer in record.sudo().signer_ids:
+                signer._portal_ensure_token()
+            signers = asked = record._pan_unsigned()
+            for signer in signers.sudo():
                 signer.pan_email = signer.partner_id.email
-            signers = record.signer_ids
             if sign_now:
                 signers = signers.filtered(
                     lambda s: s.partner_id != self.env.user.partner_id
@@ -426,7 +676,7 @@ class SignOcaRequest(models.Model):
                         "Sent %(document)s for signature to %(signers)s.",
                         document=record.name,
                         signers=", ".join(
-                            record.sudo().signer_ids.mapped("partner_id.display_name")
+                            asked.sudo().mapped("partner_id.display_name")
                         ),
                     ),
                     subtype_xmlid="mail.mt_note",
@@ -444,9 +694,11 @@ class SignOcaRequest(models.Model):
 
     def _pan_remind(self):
         self.ensure_one()
-        unsigned = self.signer_ids.filtered(lambda s: not s.signed_on)
+        unsigned = self._pan_unsigned()
         if not unsigned:
             return
+        if stopped := self._pan_stopped():
+            raise UserError(f"{self.name}: {stopped}")
         self._pan_invite(
             unsigned, "pan_sign.mail_template_sign_reminder", "pan_reminder"
         )
@@ -469,7 +721,7 @@ class SignOcaRequest(models.Model):
                 ("pan_valid_until", "!=", False),
             ]
         )
-        for record in due:
+        for record in one_by_one(due):
             try:
                 with self.env.cr.savepoint():
                     record._pan_follow_up()
@@ -494,6 +746,11 @@ class SignOcaRequest(models.Model):
             self.pan_reminder_days <= 0
             or self.pan_reminder_count >= self.pan_reminder_max
         ):
+            return
+        record = self._pan_source_record()
+        if hasattr(record, "_pan_sign_reminds") and not record._pan_sign_reminds():
+            return
+        if self._pan_stopped():
             return
         next_one = timedelta(days=self.pan_reminder_days)
         if self.pan_last_sent and self.pan_last_sent + next_one > fields.Datetime.now():

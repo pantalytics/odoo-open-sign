@@ -35,6 +35,10 @@ class SignOcaTemplate(models.Model):
         "0: no end.",
     )
     pan_message = fields.Html(string="Message", sanitize=True)
+    pan_in_order = fields.Boolean(
+        string="Signing order",
+        help="Each signer is asked once the one before has signed. Off: everyone at once.",
+    )
     pan_can_edit = fields.Boolean(compute="_compute_pan_can_edit")
 
     @api.depends_context("uid")
@@ -60,7 +64,11 @@ class SignOcaTemplate(models.Model):
     def _pan_request_vals(self):
         """What a request takes from its template, next to what sign_oca copies."""
         self.ensure_one()
-        vals = {"pan_managed": True, "pan_tag_ids": [(6, 0, self.pan_tag_ids.ids)]}
+        vals = {
+            "pan_managed": True,
+            "pan_in_order": self.pan_in_order,
+            "pan_tag_ids": [(6, 0, self.pan_tag_ids.ids)],
+        }
         if self.pan_valid_days:
             today = fields.Date.context_today(self)
             vals["pan_valid_until"] = today + timedelta(days=self.pan_valid_days)
@@ -81,6 +89,19 @@ class SignOcaTemplateItem(models.Model):
 class SignOcaTemplateGenerate(models.TransientModel):
     _inherit = "sign.oca.template.generate"
 
+    pan_in_order = fields.Boolean(
+        string="Signing order",
+        compute="_compute_pan_in_order",
+        store=True,
+        readonly=False,
+        help="Each signer is asked once the one before has signed. Off: everyone at once.",
+    )
+
+    @api.depends("template_id")
+    def _compute_pan_in_order(self):
+        for wizard in self:
+            wizard.pan_in_order = wizard.template_id.pan_in_order
+
     @api.model
     def default_get(self, fields_list):
         values = super().default_get(fields_list)
@@ -91,4 +112,16 @@ class SignOcaTemplateGenerate(models.TransientModel):
 
     def _generate_vals(self):
         vals = super()._generate_vals()
-        return dict(vals, **self.template_id._pan_request_vals())
+        lines = self.signer_ids
+        sequence = {line.role_id.id: line.pan_sequence for line in lines}
+        for _command, _id, signer in vals["signer_ids"]:
+            signer["pan_sequence"] = sequence[signer["role_id"]]
+        vals.update(self.template_id._pan_request_vals())
+        return dict(vals, pan_in_order=self.pan_in_order)
+
+
+class SignOcaTemplateGenerateSigner(models.TransientModel):
+    _inherit = "sign.oca.template.generate.signer"
+    _order = "pan_sequence, id"
+
+    pan_sequence = fields.Integer(default=10)

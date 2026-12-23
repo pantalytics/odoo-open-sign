@@ -1,1 +1,1 @@
-from . import sale_order
+from . import partner_merge, sale_order

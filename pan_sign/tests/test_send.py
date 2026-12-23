@@ -136,6 +136,38 @@ class TestSend(PanSignCase, TransactionCase):
         self.assertEqual(first.pan_reminder_count, 0)
         self.assertEqual(second.pan_reminder_count, 1)
 
+    def test_a_cron_that_is_killed_half_way_mails_nobody_twice(self):
+        """All that it did is undone, mails that still have to go out included."""
+        requests = self.send(self.signer_a) | self.send(self.signer_b)
+        requests.pan_last_sent = fields.Datetime.now() - timedelta(days=4)
+        requests.flush_recordset()
+        Request = type(self.env["sign.oca.request"])
+        remind = Request._pan_remind
+        reminders = [("subject", "like", "Reminder")]
+        done = []
+
+        class Killed(BaseException):
+            pass
+
+        def killed_on_second(request):
+            if done:
+                raise Killed
+            done.append(request)
+            return remind(request)
+
+        with (
+            patch.object(Request, "_pan_remind", killed_on_second),
+            self.assertRaises(Killed),
+            self.env.cr.savepoint(),
+        ):
+            requests._cron_pan_sign_reminders()
+        self.env.invalidate_all()
+        self.assertEqual(requests.mapped("pan_reminder_count"), [0, 0])
+        self.assertFalse(self.env["mail.message"].search_count(reminders))
+        requests._cron_pan_sign_reminders()
+        self.assertEqual(requests.mapped("pan_reminder_count"), [1, 1])
+        self.assertEqual(self.env["mail.message"].search_count(reminders), 2)
+
     def test_only_a_readable_pdf_is_sent(self):
         def upload(content):
             return self.send(

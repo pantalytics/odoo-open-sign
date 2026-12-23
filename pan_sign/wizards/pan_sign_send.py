@@ -53,6 +53,26 @@ class PanSignSend(models.TransientModel):
         string="Valid until", help="Nobody can sign after this day."
     )
     reminder_days = fields.Integer(string="Remind every (days)", default=3)
+    in_order = fields.Boolean(
+        string="Signing order",
+        help="Each signer is asked once the one before has signed. Off: everyone at once.",
+    )
+    has_open = fields.Boolean(compute="_compute_has_open")
+    cancel_open = fields.Boolean(
+        string="Cancel the earlier request",
+        help="It is still waiting for signatures. Its link stops working.",
+    )
+
+    @api.depends("res_model", "res_id")
+    def _compute_has_open(self):
+        for wizard in self:
+            wizard.has_open = bool(wizard._open_requests())
+
+    def _open_requests(self):
+        Request = self.env["sign.oca.request"]
+        if not self.res_model or not self.res_id:
+            return Request
+        return Request._pan_open_prints(self.env[self.res_model].browse(self.res_id))
 
     @api.model
     def default_get(self, fields_list):
@@ -65,6 +85,7 @@ class PanSignSend(models.TransientModel):
         values.update(res_model=model, res_id=res_id, name=record.display_name)
         if hasattr(record, "_pan_sign_default_report"):
             values["report_id"] = record._pan_sign_default_report().id
+            values["cancel_open"] = record._pan_sign_replaces_open()
             partners = record._pan_sign_default_signers()
             values["signer_ids"] = [
                 fields.Command.create({"partner_id": p.id, "sequence": i})
@@ -215,6 +236,9 @@ class PanSignSend(models.TransientModel):
             page = pdf_pages.signature_page(self.name, names, labels)
             pdf = merge_pdf([pdf, page])
         roles = self._roles(len(signers))
+        digest = False
+        if self.source == "report" and hasattr(record, "_pan_sign_digest"):
+            digest = record._pan_sign_digest()
         request = self.env["sign.oca.request"].create(
             {
                 "name": self.name,
@@ -229,15 +253,31 @@ class PanSignSend(models.TransientModel):
                 "signatory_data": self._signatory_data(pdf, roles),
                 "signer_ids": [
                     fields.Command.create(
-                        {"partner_id": s.partner_id.id, "role_id": role.id}
+                        {
+                            "partner_id": s.partner_id.id,
+                            "role_id": role.id,
+                            "pan_sequence": number,
+                        }
                     )
-                    for s, role in zip(signers, roles, strict=True)
+                    for number, (s, role) in enumerate(
+                        zip(signers, roles, strict=True), 1
+                    )
                 ],
+                "pan_in_order": self.in_order,
+            }
+        )
+        printed = self.source == "report"
+        request.sudo().write(
+            {
+                "pan_record_digest": digest,
+                "pan_printed": "yes" if printed else "no",
+                "pan_replaces_open": printed and self.cancel_open,
             }
         )
         if self.placement == "manual":
             return request.get_formview_action()
         request.action_send(message=self.message or "")
+        asked = request.sudo()._pan_unsigned()
         if not request.pan_posts_on_record:
             # Nothing shows on the record itself: open what was sent.
             return request.get_formview_action()
@@ -248,7 +288,7 @@ class PanSignSend(models.TransientModel):
                 "type": "success",
                 "message": self.env._(
                     "Sent for signature to %(names)s.",
-                    names=", ".join(signers.mapped("partner_id.display_name")),
+                    names=", ".join(asked.mapped("partner_id.display_name")),
                 ),
                 "next": {"type": "ir.actions.act_window_close"},
             },

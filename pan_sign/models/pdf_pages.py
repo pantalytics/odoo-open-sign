@@ -8,6 +8,7 @@ left origin, the way sign_oca stores them.
 import hashlib
 import unicodedata
 from io import BytesIO
+from typing import NamedTuple
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
@@ -19,7 +20,12 @@ from reportlab.platypus import Paragraph, Table, TableStyle
 
 from odoo.exceptions import UserError
 from odoo.tools.misc import file_path
-from odoo.tools.pdf import PdfReader
+from odoo.tools.pdf import (
+    ArrayObject,
+    NameObject,
+    PdfReader,
+    generic,
+)
 
 # Where each signer's block sits on the signature page, in percent of the page.
 PAGE_BLOCK_TOP = 22.0
@@ -83,8 +89,92 @@ def page_count(pdf_bytes):
     return len(PdfReader(BytesIO(pdf_bytes)).pages)
 
 
-def page_boxes(pdf_bytes):
-    return [page.mediabox for page in PdfReader(BytesIO(pdf_bytes)).pages]
+class Sheet(NamedTuple):
+    """A page as it is shown: the part that is left after cropping, turned.
+
+    A field has its place on what the signer sees. What is drawn there goes through
+    ``matrix`` to end on that place in the page itself.
+    """
+
+    left: float
+    bottom: float
+    right: float
+    top: float
+    turn: int
+
+    @classmethod
+    def of(cls, page):
+        def corners(box):
+            xs, ys = sorted((box[0], box[2])), sorted((box[1], box[3]))
+            return [float(v) for v in (xs[0], ys[0], xs[1], ys[1])]
+
+        media = corners(page.mediabox)
+        crop = corners(page.cropbox)
+        shown = [max(media[0], crop[0]), max(media[1], crop[1])]
+        shown += [min(media[2], crop[2]), min(media[3], crop[3])]
+        if shown[0] >= shown[2] or shown[1] >= shown[3]:
+            shown = media
+        return cls(*shown, int(page.get("/Rotate") or 0) % 360)
+
+    @property
+    def box(self):
+        """The size of the page as it is shown, from zero."""
+        width, height = self.right - self.left, self.top - self.bottom
+        if self.turn in (90, 270):
+            width, height = height, width
+        return generic.RectangleObject([0, 0, width, height])
+
+    @property
+    def matrix(self):
+        return {
+            90: (0, 1, -1, 0, self.right, self.bottom),
+            180: (-1, 0, 0, -1, self.right, self.top),
+            270: (0, -1, 1, 0, self.left, self.top),
+        }.get(self.turn, (1, 0, 0, 1, self.left, self.bottom))
+
+    def place(self, drawn):
+        """What was drawn on ``box``, ready to be merged into the page."""
+        drawn.add_transformation(self.matrix)
+        edges = [generic.FloatObject(v) for v in self[:4]]
+        for name in ("/CropBox", "/TrimBox", "/BleedBox", "/ArtBox"):
+            drawn.pop(name, None)
+        drawn[NameObject("/MediaBox")] = ArrayObject(edges)
+        return drawn
+
+
+def sheets(pdf_bytes):
+    return tuple(Sheet.of(page) for page in PdfReader(BytesIO(pdf_bytes)).pages)
+
+
+def digitally_signed(reader):
+    """Whether a signature field is filled in. Writing on the pages would undo it."""
+
+    def at(node, key, kind):
+        """What is there, or nothing when that is empty, points nowhere or is something
+        else than it should be."""
+        try:
+            found = node[key].get_object()
+        except Exception:
+            return kind()
+        return found if isinstance(found, kind) else kind()
+
+    form = at(at(reader.trailer, "/Root", dict), "/AcroForm", dict)
+    # Kids have the type and the value of their parent, unless they have their own.
+    waiting = [(at(form, "/Fields", list), "", None)]
+    visited = {}
+    while waiting:
+        fields, kind, value = waiting.pop()
+        for number in range(len(fields)):
+            node = at(fields, number, dict)
+            own_kind = at(node, "/FT", str) or kind
+            own_value = at(node, "/V", dict) or value
+            if own_kind == "/Sig" and own_value:
+                return True
+            seen = (id(node), own_kind, bool(own_value))
+            if node and seen not in visited:
+                visited[seen] = node
+                waiting.append((at(node, "/Kids", list), own_kind, own_value))
+    return False
 
 
 def checked_page_count(env, pdf_bytes):
@@ -100,6 +190,8 @@ def checked_page_count(env, pdf_bytes):
         raise UserError(
             env._("This PDF is damaged or has a password. Save it again without one.")
         )
+    if digitally_signed(reader):
+        raise UserError(env._("This PDF already has a digital signature."))
     return pages
 
 

@@ -21,6 +21,7 @@
                 <field name="pan_user_id" widget="many2one_avatar_user" />
                 <field name="pan_tag_ids" widget="many2many_tags" options="{'color_field': 'color'}" />
                 <field name="pan_valid_days" />
+                <field name="pan_in_order" />
                 <field name="pan_user_ids" widget="many2many_avatar_user" placeholder="Everyone who uses Sign" />
                 <field name="pan_group_ids" widget="many2many_tags" groups="sign_oca.sign_oca_group_admin" />
             </field>
@@ -95,6 +96,12 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='signer_ids']/list/field[@name='partner_id']" position="attributes">
                 <attribute name="string">Signer</attribute>
+            </xpath>
+            <xpath expr="//field[@name='signer_ids']/list/field[@name='role_id']" position="before">
+                <field name="pan_sequence" widget="handle" />
+            </xpath>
+            <xpath expr="//field[@name='signer_ids']" position="after">
+                <field name="pan_in_order" invisible="signer_ids.length &lt; 2" />
             </xpath>
             <button name="generate" position="attributes">
                 <attribute name="string">Send</attribute>

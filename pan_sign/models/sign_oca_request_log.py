@@ -61,7 +61,8 @@ class SignOcaRequestLog(models.Model):
         if http_request and hasattr(http_request, "httprequest"):
             agent = (http_request.httprequest.user_agent.string or "")[:255]
             for vals in vals_list:
-                vals.setdefault("pan_user_agent", agent)
+                by_odoo = self.env.context.get("pan_by_odoo")
+                vals.setdefault("pan_user_agent", False if by_odoo else agent)
                 # The signing link runs as superuser: write down who was logged in.
                 if (
                     vals.get("signer_id")
