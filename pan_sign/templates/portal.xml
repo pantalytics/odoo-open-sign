@@ -1,13 +1,60 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <odoo>
-    <template id="portal_sign_document_signed" inherit_id="sign_oca.portal_sign_document_signed">
-        <xpath expr="//div[hasclass('card-body')]" position="inside">
-            <p t-if="signer.request_id.pan_signed_attachment_id" class="mt-3 mb-0">
-                <a
-                    class="btn btn-primary o_pan_sign_download"
-                    t-attf-href="/pan_sign/signed/{{ signer.id }}/{{ signer.access_token }}"
-                >Download the signed document</a>
-            </p>
-        </xpath>
+    <template id="portal_page">
+        <t t-call="web.layout">
+            <t t-set="head">
+                <meta name="viewport" content="width=device-width, initial-scale=1" />
+                <meta name="robots" content="noindex" />
+                <t t-call-assets="oca_sign.assets_frontend_sign" t-js="false" />
+            </t>
+            <div class="container py-4 o_pan_sign_page" style="max-width: 560px">
+                <img t-attf-src="/web/binary/company_logo?company={{ company.id if company else '' }}" alt="Logo" style="max-height: 48px" class="mb-4" />
+                <t t-out="0" />
+            </div>
+        </t>
+    </template>
+    <template id="portal_signed">
+        <t t-call="pan_sign.portal_page">
+            <t t-set="document" t-value="signer.request_id" />
+            <t t-set="company" t-value="document.company_id" />
+            <h2>You signed <t t-out="document.name" /></h2>
+            <t t-if="document.state == '2_signed'">
+                <p>Everyone has signed. You also get the signed document by mail.</p>
+                <a class="btn btn-primary o_pan_sign_download" t-attf-href="/pan_sign/signed/{{ signer.id }}/{{ signer.access_token }}">Download the signed document</a>
+            </t>
+            <p t-elif="document.state == '3_cancel'">This request was cancelled. The document is not signed by everyone.</p>
+            <p t-else="">You get the signed document by mail once everyone has signed.</p>
+        </t>
+    </template>
+    <template id="portal_closed">
+        <t t-call="pan_sign.portal_page">
+            <t t-set="company" t-value="signer.request_id.company_id if signer else None" />
+            <t t-if="signer">
+                <t t-set="document" t-value="signer.request_id" />
+                <h2 t-out="document.name" />
+                <p t-if="signer.pan_refused_on">You refused to sign this document. <t t-out="document.user_id.name" /> has been told.</p>
+                <p t-elif="document._pan_is_expired()">This document could be signed until <t t-out="document.pan_valid_until" t-options="{'widget': 'date'}" />.</p>
+                <p t-else="">This document can no longer be signed.</p>
+                <p t-if="not signer.pan_refused_on">Contact <t t-out="document.user_id.name" /> if you still want to sign.</p>
+            </t>
+            <t t-else="">
+                <h2>This link does not work</h2>
+                <p>Open the link in the last mail you got about this document.</p>
+            </t>
+        </t>
+    </template>
+    <template id="portal_refuse">
+        <t t-call="pan_sign.portal_page">
+            <t t-set="company" t-value="signer.request_id.company_id" />
+            <h2>Refuse to sign</h2>
+            <p t-out="signer.request_id.name" />
+            <form method="post" t-attf-action="/pan_sign/refuse/{{ signer.id }}/{{ signer.access_token }}">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()" />
+                <label for="reason" class="form-label">Reason</label>
+                <textarea id="reason" name="reason" class="form-control mb-3" rows="4" maxlength="1000" />
+                <button type="submit" class="btn btn-primary">Refuse</button>
+                <a class="btn btn-secondary ms-2" t-att-href="signer.access_url">Back</a>
+            </form>
+        </t>
     </template>
 </odoo>

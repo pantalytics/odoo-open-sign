@@ -1,3 +1,8 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_pan_sign_send,pan.sign.send,model_pan_sign_send,sign_oca.sign_oca_group_user,1,1,1,1
 access_pan_sign_send_signer,pan.sign.send.signer,model_pan_sign_send_signer,sign_oca.sign_oca_group_user,1,1,1,1
+access_pan_sign_tag_user,pan.sign.tag user,model_pan_sign_tag,base.group_user,1,0,0,0
+access_pan_sign_tag_sign,pan.sign.tag sign,model_pan_sign_tag,sign_oca.sign_oca_group_user,1,1,1,0
+access_pan_sign_tag_admin,pan.sign.tag admin,model_pan_sign_tag,sign_oca.sign_oca_group_admin,1,1,1,1
+access_sign_template_own,sign.oca.template own,sign_oca.model_sign_oca_template,sign_oca.sign_oca_group_user,1,1,1,0
+access_sign_template_item_own,sign.oca.template.item own,sign_oca.model_sign_oca_template_item,sign_oca.sign_oca_group_user,1,1,1,1

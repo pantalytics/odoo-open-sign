@@ -1,0 +1,319 @@
+import base64
+from io import BytesIO
+from xml.sax.saxutils import escape
+
+from PIL import Image, ImageOps
+from reportlab.platypus import Paragraph
+
+from odoo import api, fields, models
+from odoo.exceptions import AccessError, UserError
+from odoo.orm.models import NO_ACCESS
+from odoo.tools import format_date
+
+from . import pdf_pages
+
+# What signing leaves behind: written by the methods here, never by a user.
+EVIDENCE_FIELDS = {
+    "access_token",
+    "altered_hash",
+    "inalterable_hash",
+    "latitude",
+    "longitude",
+    "pan_email",
+    "pan_identified_by",
+    "pan_refuse_reason",
+    "pan_refused_on",
+    "secure_sequence_number",
+    "signature_hash",
+    "signed_on",
+}
+# Who signs what: fixed once the request is sent.
+IDENTITY_FIELDS = {"partner_id", "request_id", "role_id", "sequence_id"}
+MAX_TEXT = 1000
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+MAX_IMAGE_PIXELS = 20_000_000
+# Larger than any field on paper needs: 300 dots per inch at 10 by 5 cm.
+IMAGE_SIZE = (1200, 600)
+FONT_SIZES = (10, 9, 8, 7, 6, 5)
+
+
+class SignOcaRequestSigner(models.Model):
+    _inherit = "sign.oca.request.signer"
+
+    # The link is the signature: only the mail to the signer carries it.
+    access_token = fields.Char(groups=NO_ACCESS)
+    access_url = fields.Char(groups=NO_ACCESS, compute_sudo=True)
+    signed_on = fields.Datetime(copy=False)
+    signature_hash = fields.Char(copy=False)
+    latitude = fields.Float(copy=False)
+    longitude = fields.Float(copy=False)
+    pan_email = fields.Char(
+        string="Sent to",
+        readonly=True,
+        copy=False,
+        help="The address the invitation went to.",
+    )
+    pan_identified_by = fields.Char(
+        string="Identified by",
+        readonly=True,
+        copy=False,
+        help="What the signer showed next to the link, such as a code by SMS.",
+    )
+    pan_refused_on = fields.Datetime(string="Refused on", readonly=True, copy=False)
+    pan_refuse_reason = fields.Text(string="Reason", readonly=True, copy=False)
+
+    # -- what a user may change ------------------------------------------
+
+    def _pan_check_draft(self):
+        if any(s.request_id.state != "1_draft" for s in self.sudo()):
+            raise UserError(
+                self.env._("The signers of a sent request can no longer change.")
+            )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        signers = super().create(vals_list)
+        if not self.env.su:
+            signers._pan_check_draft()
+            if any(s[name] for s in signers.sudo() for name in EVIDENCE_FIELDS):
+                raise AccessError(self.env._("Only signing fills in a signature."))
+        return signers
+
+    def write(self, vals):
+        if not self.env.su:
+            if EVIDENCE_FIELDS & vals.keys():
+                raise AccessError(self.env._("Only signing fills in a signature."))
+            if IDENTITY_FIELDS & vals.keys():
+                self._pan_check_draft()
+        result = super().write(vals)
+        if not self.env.su and "request_id" in vals:
+            self._pan_check_draft()
+        return result
+
+    def unlink(self):
+        if not self.env.su:
+            self._pan_check_draft()
+        return super().unlink()
+
+    # -- signing -----------------------------------------------------------
+
+    def _pan_as_signer(self):
+        """The signing link comes in as superuser, after its token was checked.
+        Anybody else signs for themselves only."""
+        self.ensure_one()
+        if not self.env.su and self.sudo().partner_id != self.env.user.partner_id:
+            raise AccessError(self.env._("Only the signer can do this."))
+        return self.sudo()
+
+    def _pan_is_open(self):
+        self.ensure_one()
+        request = self.request_id
+        return (
+            request.state == "0_sent"
+            and not self.signed_on
+            and not request._pan_is_expired()
+        )
+
+    def sign(self):
+        signer = self._pan_as_signer()
+        signer._portal_ensure_token()
+        return super(SignOcaRequestSigner, signer).sign()
+
+    def get_info(self, access_token=False):
+        signer = self._pan_as_signer()
+        info = super(SignOcaRequestSigner, signer).get_info(access_token=access_token)
+        request = signer.request_id
+        info["partner"]["pan_date"] = signer._pan_today()
+        info["pan_sign"] = {
+            "document": request.name,
+            "company": request.company_id.name,
+            "requested_by": request.user_id.name,
+            "signer": signer.partner_id.name,
+            # Not filled in on the page: the signer types these in letters it can print.
+            "unprintable": [
+                key
+                for key, value in info["partner"].items()
+                if isinstance(value, str) and pdf_pages.unprintable(value)
+            ],
+            "refuse_url": f"/pan_sign/refuse/{signer.id}/{signer.access_token}",
+        }
+        return info
+
+    def _pan_today(self):
+        today = fields.Date.context_today(self)
+        text = format_date(self.env, today, lang_code=self.partner_id.lang)
+        # Dates in Chinese or Arabic, for one, have characters the font does not have.
+        return fields.Date.to_string(today) if pdf_pages.unprintable(text) else text
+
+    def action_sign(self, items, access_token=False, latitude=False, longitude=False):
+        signer = self._pan_as_signer()
+        request = signer.request_id
+        if request._pan_is_expired():
+            raise UserError(
+                self.env._(
+                    "This request could be signed until %s.",
+                    format_date(self.env, request.pan_valid_until),
+                )
+            )
+        if not signer.pan_email:
+            signer.pan_email = signer.partner_id.email
+        result = super(SignOcaRequestSigner, signer).action_sign(
+            signer._pan_clean_items(items),
+            access_token=access_token,
+            latitude=latitude,
+            longitude=longitude,
+        )
+        if request.pan_managed and request.state == "2_signed":
+            request._pan_finalize()
+        return result
+
+    def _pan_refuse(self, reason, access_token=False):
+        """The signer says no: nobody can sign any more and the sender hears why."""
+        self.ensure_one()
+        if not self._pan_is_open():
+            raise UserError(self.env._("This request is closed."))
+        self.write(
+            {
+                "pan_refused_on": fields.Datetime.now(),
+                "pan_refuse_reason": (reason or "").strip()[:MAX_TEXT] or False,
+            }
+        )
+        self.request_id.state = "3_cancel"
+        self._set_action_log("pan_refused", access_token=access_token)
+        self.request_id._pan_tell_sender(
+            self.env._("Refused: %s", self.request_id.name),
+            self.env._(
+                "%(signer)s refused to sign %(document)s.",
+                signer=self.partner_id.name,
+                document=self.request_id.name,
+            ),
+            self.pan_refuse_reason,
+        )
+
+    def _pan_clean_items(self, items):
+        """Take only the values from the browser; where a field sits stays ours.
+
+        The date field is filled here with the day of signing, whatever the
+        browser sent.
+        """
+        items = items if isinstance(items, dict) else {}
+        clean = {}
+        for key, item in (self.request_id.signatory_data or {}).items():
+            if item.get("role_id") != self.role_id.id:
+                continue
+            sent = items.get(key)
+            value = sent.get("value") if isinstance(sent, dict) else False
+            if item.get("default_value") == pdf_pages.DATE:
+                value = self._pan_today()
+            else:
+                value = self._pan_clean_value(item.get("field_type"), value)
+            clean[key] = dict(item, value=value)
+        return clean
+
+    def _pan_clean_value(self, field_type, value):
+        if field_type == "check":
+            return bool(value)
+        if not value:
+            return False
+        if field_type == "text":
+            text = " ".join(pdf_pages.plain(value).split())
+            if len(text) > MAX_TEXT:
+                raise self._pan_too_long(text)
+            if unknown := pdf_pages.unprintable(text):
+                names = [c if c.isprintable() else pdf_pages.code(c) for c in unknown]
+                raise UserError(
+                    self.env._(
+                        "These characters cannot be printed in the document: %(characters)s. Type the text in Latin, Greek or Cyrillic letters.",
+                        characters=" ".join(names[:20]),
+                    )
+                )
+            return text or False
+        return self._pan_clean_image(value)
+
+    def _pan_clean_image(self, value):
+        """A new PNG of what was read here, so the page gets exactly that. The size of
+        a field, not of a photo: it is kept in the request and sent to every signer."""
+        too_large = UserError(
+            self.env._(
+                "This image is too large. Load one of at most %(bytes)s MB and %(pixels)s megapixels, or draw or type your signature.",
+                bytes=MAX_IMAGE_BYTES // 1024**2,
+                pixels=MAX_IMAGE_PIXELS // 10**6,
+            )
+        )
+        try:
+            data = base64.b64decode(str(value).rpartition(",")[2], validate=True)
+            if len(data) > MAX_IMAGE_BYTES:
+                raise too_large
+            # Opening reads the size only; the pixels are not unpacked yet.
+            with Image.open(BytesIO(data), formats=("PNG", "JPEG")) as image:
+                if image.width * image.height > MAX_IMAGE_PIXELS:
+                    raise too_large
+                # A JPEG can be unpacked at a part of its size. It may be on its side.
+                image.draft(None, (max(IMAGE_SIZE), max(IMAGE_SIZE)))
+                drawn = ImageOps.exif_transpose(image).convert("RGBA")
+                drawn.thumbnail(IMAGE_SIZE)
+        except UserError:
+            raise
+        except Image.DecompressionBombError as error:
+            raise too_large from error
+        except Exception as error:
+            raise UserError(
+                self.env._(
+                    "This signature cannot be read. Draw it, type it or load a smaller image."
+                )
+            ) from error
+        paper = Image.new("RGBA", drawn.size, "white")
+        shades = Image.alpha_composite(paper, drawn).convert("L").getextrema()
+        if shades[1] - shades[0] < 16:
+            raise UserError(self.env._("This signature is empty. Draw or type it."))
+        png = BytesIO()
+        if drawn.getextrema()[3][0] == 255:
+            drawn = drawn.convert("RGB")
+        drawn.save(png, format="PNG")
+        return "data:image/png;base64," + base64.b64encode(png.getvalue()).decode()
+
+    # -- on the page -------------------------------------------------------
+
+    def _get_pdf_page(self, item, box):
+        page = super()._get_pdf_page(item, box)
+        if item["value"] and not page:
+            raise UserError(
+                self.env._("%(name)s cannot be put on the page.", name=item["name"])
+            )
+        return page
+
+    def _get_pdf_page_text(self, item, box):
+        value = item["value"]
+        if not value:
+            return super()._get_pdf_page_text(item, box)
+        size = self._pan_font_size(item, box, value)
+        if not size:
+            raise self._pan_too_long(value)
+        # Printed as the signer typed it.
+        signer = self.with_context(pan_font_size=size)
+        return super(SignOcaRequestSigner, signer)._get_pdf_page_text(
+            dict(item, value=escape(str(value))), box
+        )
+
+    def _pan_too_long(self, text):
+        return UserError(
+            self.env._("This text does not fit in its field: %s", text[:60])
+        )
+
+    def _pan_font_size(self, item, box, text):
+        """The largest size at which the text stays in its field, or False."""
+        width = item["width"] / 100 * float(box.width)
+        height = item["height"] / 100 * float(box.height)
+        for size in FONT_SIZES:
+            style = self.with_context(pan_font_size=size)._getParagraphStyle()
+            paragraph = Paragraph(escape(str(text)), style=style)
+            if width > size and paragraph.wrap(width, height)[1] <= height:
+                return size
+        return False
+
+    def _getParagraphStyle(self):
+        style = super()._getParagraphStyle()
+        style.fontName = pdf_pages.font()
+        style.fontSize = self.env.context.get("pan_font_size", FONT_SIZES[0])
+        style.leading = style.fontSize * 1.2
+        return style

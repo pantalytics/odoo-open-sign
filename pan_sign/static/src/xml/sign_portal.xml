@@ -14,9 +14,28 @@
                             t-esc="info.pan_sign.company"
                         />. You sign as <t t-esc="info.pan_sign.signer" />.
                     </div>
+                    <div t-if="info.pan_sign.type_yourself" class="small o_pan_sign_letters">
+                        The document cannot print the letters of your name. Type it in Latin, Greek or Cyrillic letters.
+                    </div>
                 </t>
                 <t t-else="">Please review and act on this document</t>
             </div>
+        </xpath>
+        <xpath expr="//header//div[hasclass('justify-content-between')]/div[last()]" position="replace">
+            <div class="col-lg-4 d-flex justify-content-end align-items-center">
+                <a
+                    t-if="info and info.pan_sign"
+                    class="btn btn-link o_pan_sign_refuse"
+                    t-att-href="info.pan_sign.refuse_url"
+                >Refuse</a>
+            </div>
+        </xpath>
+        <xpath expr="//button[@id='sign_oca_button']" position="replace">
+            <button
+                class="btn btn-primary btn-lg"
+                id="sign_oca_button"
+                t-on-click="(ev) => this._onClickSign(ev)"
+            >Sign</button>
         </xpath>
     </t>
 </templates>

@@ -9,10 +9,10 @@
                 <field name="res_id" invisible="1" />
                 <group>
                     <field name="name" />
-                    <field name="source" widget="radio" />
+                    <field name="source" widget="radio" invisible="not res_model" />
                     <field name="report_id" invisible="source != 'report'" required="source == 'report'" options="{'no_create': True}" />
                     <field name="attachment_id" invisible="source != 'attachment'" required="source == 'attachment'" options="{'no_create': True}" />
-                    <field name="upload" filename="upload_name" invisible="source != 'upload'" required="source == 'upload'" />
+                    <field name="upload" filename="upload_name" options="{'accepted_file_extensions': '.pdf'}" invisible="source != 'upload'" required="source == 'upload'" />
                     <field name="upload_name" invisible="1" />
                     <field name="placement" widget="radio" />
                 </group>
@@ -25,13 +25,31 @@
                 </field>
                 <group>
                     <field name="message" placeholder="A note for the signers (optional)" />
+                    <field name="valid_until" />
                     <field name="reminder_days" />
                 </group>
                 <footer>
-                    <button string="Send" name="action_send" type="object" class="btn-primary" data-hotkey="q" />
+                    <button string="Send" name="action_send" type="object" class="btn-primary" data-hotkey="q" invisible="placement == 'manual'" />
+                    <button string="Continue" name="action_send" type="object" class="btn-primary" data-hotkey="q" invisible="placement != 'manual'" />
                     <button string="Discard" special="cancel" data-hotkey="x" />
                 </footer>
             </form>
         </field>
     </record>
+
+    <record id="pan_sign_send_document_action" model="ir.actions.act_window">
+        <field name="name">Send a document</field>
+        <field name="res_model">pan.sign.send</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="context">{'pan_sign_no_record': True}</field>
+    </record>
+    <data noupdate="1">
+        <record id="pan_sign_send_document_menu" model="ir.ui.menu" forcecreate="0">
+            <field name="name">Send a document</field>
+            <field name="parent_id" ref="sign_oca.sign_oca_root_menu" />
+            <field name="action" ref="pan_sign_send_document_action" />
+            <field name="sequence" eval="10" />
+        </record>
+    </data>
 </odoo>

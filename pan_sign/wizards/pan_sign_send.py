@@ -1,4 +1,5 @@
 import base64
+import re
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
@@ -6,17 +7,13 @@ from odoo.tools.pdf import merge_pdf
 
 from ..models import pdf_pages
 
-ROLE_XMLIDS = [
-    f"pan_sign.sign_role_signer_{n}" for n in range(1, pdf_pages.MAX_SIGNERS + 1)
-]
-
 
 class PanSignSend(models.TransientModel):
     _name = "pan.sign.send"
     _description = "Send for signature"
 
-    res_model = fields.Char(required=True, readonly=True)
-    res_id = fields.Integer(required=True, readonly=True)
+    res_model = fields.Char(readonly=True)
+    res_id = fields.Integer(readonly=True)
     name = fields.Char(string="Document name", required=True)
     source = fields.Selection(
         [
@@ -45,12 +42,16 @@ class PanSignSend(models.TransientModel):
         [
             ("page", "On a signature page added at the end"),
             ("last_page", "At the bottom of the last page"),
+            ("manual", "I place the fields myself, then send"),
         ],
         string="Where to sign",
         required=True,
         default="page",
     )
     message = fields.Html(sanitize=True)
+    valid_until = fields.Date(
+        string="Valid until", help="Nobody can sign after this day."
+    )
     reminder_days = fields.Integer(string="Remind every (days)", default=3)
 
     @api.model
@@ -58,8 +59,8 @@ class PanSignSend(models.TransientModel):
         values = super().default_get(fields_list)
         model = self.env.context.get("active_model")
         res_id = self.env.context.get("active_id")
-        if not model or not res_id:
-            return values
+        if not model or not res_id or self.env.context.get("pan_sign_no_record"):
+            return dict(values, source="upload")
         record = self.env[model].browse(res_id)
         values.update(res_model=model, res_id=res_id, name=record.display_name)
         if hasattr(record, "_pan_sign_default_report"):
@@ -74,7 +75,23 @@ class PanSignSend(models.TransientModel):
         return values
 
     def _record(self):
-        return self.env[self.res_model].browse(self.res_id).exists()
+        if not self.res_model:
+            return None
+        record = self.env[self.res_model].browse(self.res_id).exists()
+        if not record:
+            raise UserError(self.env._("The record is gone."))
+        record.check_access("read")
+        return record
+
+    def _company(self, record):
+        """The company of the record is the one that asks for the signature."""
+        company = record is not None and "company_id" in record._fields
+        return (company and record.company_id) or self.env.company
+
+    @api.onchange("upload_name")
+    def _onchange_upload_name(self):
+        if self.upload_name and not self.name:
+            self.name = re.sub(r"\.pdf$", "", self.upload_name, flags=re.IGNORECASE)
 
     def _pan_render_report(self):
         content, kind = self.env["ir.actions.report"]._render_qweb_pdf(
@@ -100,13 +117,32 @@ class PanSignSend(models.TransientModel):
             raise UserError(self.env._("Upload the PDF to send."))
         return base64.b64decode(self.upload)
 
+    def _roles(self, count):
+        """A role per signer. One that was deleted is made again when it is needed."""
+        Role = self.env["sign.oca.role"].sudo()
+        roles = Role
+        for number in range(1, count + 1):
+            name = f"Signer {number}"
+            role = self.env.ref(
+                f"pan_sign.sign_role_signer_{number}", raise_if_not_found=False
+            )
+            role = role or Role.search(
+                [("name", "=", name), ("id", "not in", roles.ids)], limit=1
+            )
+            roles += role.sudo() if role else Role.create({"name": name})
+        return roles
+
     def _signatory_data(self, pdf, roles):
-        fields_by_kind = {
-            "signature": self.env.ref("sign_oca.sign_field_signature"),
-            "name": self.env.ref("sign_oca.sign_field_name"),
-            "date": self.env.ref("pan_sign.sign_field_date"),
+        # The record of a field may be deleted; what is placed is then the same.
+        kinds = {
+            "signature": ("sign_oca.sign_field_signature", "signature", "Signature"),
+            "name": ("sign_oca.sign_field_name", "text", "Name"),
+            "date": ("pan_sign.sign_field_date", "text", "Date"),
         }
-        pages = pdf_pages.page_count(pdf)
+        defaults = {"name": "name", "date": pdf_pages.DATE}
+        if self.placement == "manual":
+            return {}
+        pages = pdf_pages.checked_page_count(self.env, pdf)
         data = {}
         item_id = 1
         for index, role in enumerate(roles):
@@ -115,19 +151,23 @@ class PanSignSend(models.TransientModel):
             else:
                 layout = pdf_pages.last_page_layout(index)
             for kind in ("signature", "name", "date"):
-                field = fields_by_kind[kind]
+                xmlid, field_type, name = kinds[kind]
+                field = self.env.ref(xmlid, raise_if_not_found=False)
+                name = field.name if field else name
                 data[str(item_id)] = dict(
                     layout[kind],
                     id=item_id,
-                    field_id=field.id,
-                    field_type=field.field_type,
-                    name=field.name,
+                    field_id=field.id if field else False,
+                    field_type=field.field_type if field else field_type,
+                    name=name,
                     role_id=role.id,
                     page=pages,
                     required=True,
                     value=False,
-                    default_value=field.default_value,
-                    placeholder=field.name,
+                    default_value=(
+                        field.default_value if field else defaults.get(kind, False)
+                    ),
+                    placeholder=name,
                     tabindex=item_id,
                 )
                 item_id += 1
@@ -153,9 +193,8 @@ class PanSignSend(models.TransientModel):
                 )
             )
         record = self._record()
-        if not record:
-            raise UserError(self.env._("The record is gone."))
         pdf = self._document_pdf()
+        pdf_pages.checked_page_count(self.env, pdf)
         if self.placement == "page":
             labels = {
                 "heading": self.env._("Signatures"),
@@ -166,20 +205,26 @@ class PanSignSend(models.TransientModel):
                 "name": self.env._("Name"),
                 "date": self.env._("Date"),
             }
-            page = pdf_pages.signature_page(
-                self.name, signers.mapped("partner_id.name"), labels
-            )
+            # A name the font cannot print is on the page as the address it is sent to.
+            names = [
+                s.email
+                if pdf_pages.unprintable(s.partner_id.name)
+                else s.partner_id.name
+                for s in signers
+            ]
+            page = pdf_pages.signature_page(self.name, names, labels)
             pdf = merge_pdf([pdf, page])
-        original_hash = pdf_pages.sha256(pdf)
-        roles = [self.env.ref(xmlid) for xmlid in ROLE_XMLIDS[: len(signers)]]
+        roles = self._roles(len(signers))
         request = self.env["sign.oca.request"].create(
             {
                 "name": self.name,
                 "filename": f"{self.name}.pdf",
                 "data": base64.b64encode(pdf),
-                "record_ref": f"{record._name},{record.id}",
+                "record_ref": f"{record._name},{record.id}" if record else False,
+                "company_id": self._company(record).id,
+                "pan_message": self.message,
+                "pan_valid_until": self.valid_until,
                 "pan_managed": True,
-                "pan_original_hash": original_hash,
                 "pan_reminder_days": self.reminder_days,
                 "signatory_data": self._signatory_data(pdf, roles),
                 "signer_ids": [
@@ -190,8 +235,24 @@ class PanSignSend(models.TransientModel):
                 ],
             }
         )
+        if self.placement == "manual":
+            return request.get_formview_action()
         request.action_send(message=self.message or "")
-        return {"type": "ir.actions.act_window_close"}
+        if not request.pan_posts_on_record:
+            # Nothing shows on the record itself: open what was sent.
+            return request.get_formview_action()
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "type": "success",
+                "message": self.env._(
+                    "Sent for signature to %(names)s.",
+                    names=", ".join(signers.mapped("partner_id.display_name")),
+                ),
+                "next": {"type": "ir.actions.act_window_close"},
+            },
+        }
 
 
 class PanSignSendSigner(models.TransientModel):

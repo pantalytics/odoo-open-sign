@@ -1,10 +1,49 @@
-from odoo import http
+from odoo import SUPERUSER_ID, http
 from odoo.addons.portal.controllers.portal import CustomerPortal
-from odoo.exceptions import AccessError, MissingError
+from odoo.addons.sign_oca.controllers.main import PortalSign
+from odoo.exceptions import AccessError, MissingError, UserError
 from odoo.http import request
+from odoo.tools import consteq
+
+
+def _pdf_response(name, content, download=True):
+    disposition = "attachment" if download else "inline"
+    return request.make_response(
+        content,
+        headers=[
+            ("Content-Type", "application/pdf"),
+            ("Content-Disposition", http.content_disposition(name, disposition)),
+            ("X-Content-Type-Options", "nosniff"),
+        ],
+    )
 
 
 class PanSignPortal(CustomerPortal):
+    def _document_check_access(self, model_name, document_id, access_token=None):
+        """A signing link opens with its own token only, whoever is logged in."""
+        if model_name != "sign.oca.request.signer":
+            return super()._document_check_access(model_name, document_id, access_token)
+        signer = (
+            request.env[model_name]
+            .with_user(SUPERUSER_ID)
+            .browse(int(document_id))
+            .exists()
+        )
+        if not signer:
+            raise MissingError(request.env._("This document does not exist."))
+        token = signer.access_token
+        if not token or not access_token or not consteq(token, access_token):
+            raise AccessError(request.env._("This link is not valid."))
+        return signer
+
+    def _pan_signer(self, signer_id, access_token):
+        try:
+            return self._document_check_access(
+                "sign.oca.request.signer", signer_id, access_token
+            )
+        except (AccessError, MissingError):
+            raise request.not_found()
+
     @http.route(
         "/pan_sign/signed/<int:signer_id>/<string:access_token>",
         type="http",
@@ -13,19 +52,105 @@ class PanSignPortal(CustomerPortal):
     )
     def pan_sign_signed_document(self, signer_id, access_token, **kwargs):
         """The signed PDF with its audit trail, for a signer holding their link."""
+        sign_request = self._pan_signer(signer_id, access_token).request_id
+        if sign_request.state != "2_signed":
+            raise request.not_found()
+        return _pdf_response(*sign_request._pan_download())
+
+    @http.route(
+        "/pan_sign/open/<int:signer_id>", type="http", auth="user", website=True
+    )
+    def pan_sign_open(self, signer_id, **kwargs):
+        """From the inbox of a user to their own signing link."""
+        signer = request.env["sign.oca.request.signer"].sudo().browse(signer_id)
+        if not signer.exists() or signer.partner_id != request.env.user.partner_id:
+            raise request.not_found()
+        return request.redirect(signer.access_url)
+
+    @http.route(
+        "/pan_sign/refuse/<int:signer_id>/<string:access_token>",
+        type="http",
+        auth="public",
+        website=True,
+        methods=["GET", "POST"],
+    )
+    def pan_sign_refuse(self, signer_id, access_token, reason="", **kwargs):
+        signer = self._pan_signer(signer_id, access_token)
+        if signer._pan_is_open():
+            if request.httprequest.method != "POST":
+                return request.render("pan_sign.portal_refuse", {"signer": signer})
+            signer._pan_refuse(reason, access_token=access_token)
+        return request.redirect(signer.access_url)
+
+
+class PanPortalSign(PortalSign):
+    @http.route()
+    def get_sign_oca_access(self, signer_id, access_token, **kwargs):
         try:
-            signer_sudo = self._document_check_access(
+            signer = self._document_check_access(
                 "sign.oca.request.signer", signer_id, access_token
             )
         except (AccessError, MissingError):
+            return request.render("pan_sign.portal_closed", {"signer": None})
+        if signer.signed_on:
+            return request.render("pan_sign.portal_signed", {"signer": signer})
+        if not signer._pan_is_open():
+            return request.render("pan_sign.portal_closed", {"signer": signer})
+        return super().get_sign_oca_access(signer_id, access_token, **kwargs)
+
+    @http.route()
+    def get_sign_oca_content_access(self, signer_id, access_token):
+        """Cancelled, refused or expired: the document is not shown any more."""
+        signer = self._pan_signer(signer_id, access_token)
+        sign_request = signer.request_id
+        if not signer._pan_is_open() and not (
+            signer.signed_on and sign_request.state != "3_cancel"
+        ):
             raise request.not_found()
-        attachment = signer_sudo.request_id.pan_signed_attachment_id
-        if not attachment:
+        name = f"{sign_request.name.removesuffix('.pdf')}.pdf"
+        return _pdf_response(name, sign_request._pan_document(), download=False)
+
+    @http.route()
+    def get_sign_oca_info_access(self, signer_id, access_token):
+        signer = self._pan_signer(signer_id, access_token)
+        if not signer._pan_is_open():
             raise request.not_found()
-        return request.make_response(
-            attachment.raw,
-            headers=[
-                ("Content-Type", "application/pdf"),
-                ("Content-Disposition", http.content_disposition(attachment.name)),
-            ],
+        return super().get_sign_oca_info_access(signer_id, access_token)
+
+    @http.route()
+    def get_sign_oca_sign_access(self, signer_id, access_token, items, **kwargs):
+        """The page was open while a reminder went out with a new link: say so."""
+        try:
+            self._document_check_access(
+                "sign.oca.request.signer", signer_id, access_token
+            )
+        except (AccessError, MissingError) as error:
+            raise UserError(
+                request.env._(
+                    "This link does not work any more, so nothing was signed. Open the link in the last mail you got about this document."
+                )
+            ) from error
+        return super().get_sign_oca_sign_access(
+            signer_id, access_token, items, **kwargs
         )
+
+    def get_sign_requests_domain(self, request):
+        """Your own requests: whoever sees the list can sign what is in it."""
+        return [
+            ("request_id.state", "in", ("0_sent", "2_signed")),
+            ("partner_id", "=", request.env.user.partner_id.id),
+        ]
+
+    @http.route()
+    def portal_download_signed(self, request_id, **kw):
+        """The PDF is for a signer, or a user who can read the request."""
+        sign_request = request.env["sign.oca.request"].browse(request_id).exists()
+        if not sign_request:
+            raise request.not_found()
+        signer = (
+            request.env.user.partner_id in sign_request.sudo().signer_ids.partner_id
+        )
+        shared = sign_request.sudo().state in ("0_sent", "2_signed")
+        if not (signer and shared) and not sign_request.has_access("read"):
+            raise request.not_found()
+        return _pdf_response(*sign_request.sudo()._pan_download())
