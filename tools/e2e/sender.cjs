@@ -102,6 +102,8 @@ const {Odoo, Report, URL_BASE, check, chromium, download, link, makePdf, person,
         await odoo.call("sale.order.line", "write", [[quote.line], {price_unit: 250}]);
         await openOrder(quote);
         check(await banner.isVisible(), "no warning");
+        const said = await fetch(first).then((r) => r.text());
+        check(said.includes("This quotation changed. Ask for a new one."), "the link does not say that it changed");
         await page.getByRole("button", {name: "Send again"}).click();
         await modal.locator("[name=cancel_open] input").waitFor();
         check(await modal.locator("[name=cancel_open] input").isChecked(), "the earlier request would stay open");
@@ -130,6 +132,18 @@ const {Odoo, Report, URL_BASE, check, chromium, download, link, makePdf, person,
         await openOrder(quote);
         await page.locator(".o-mail-Message", {hasText: "is signed by everyone"}).first().waitFor({timeout: 15000});
         check(await page.locator(".o-mail-AttachmentContainer", {hasText: "(signed).pdf"}).first().count(), "no signed PDF");
+    });
+    await report.scenario("B13", "Quotation signed, changed and confirmed: a note says the document is of an earlier version", async () => {
+        const customer = await person(odoo, `Customer ${Date.now()}`);
+        const quote = await order(customer);
+        await odoo.call("sale.order.line", "write", [[quote.line], {tax_ids: [[5]]}]);
+        await send(odoo, [customer], {record: ["sale.order", quote.id], source: "report"});
+        await signByHttp(await link(odoo, customer));
+        await odoo.call("sale.order.line", "write", [[quote.line], {price_unit: 150}]);
+        await openOrder(quote);
+        await page.locator("button[name=action_confirm]:visible").first().click();
+        await page.locator(".o-mail-Message", {hasText: "Confirmed at 150.00. The signed document is of an earlier version."}).waitFor({timeout: 15000});
+        check((await odoo.read("sale.order", quote.id, ["state"])).state === "sale", "not confirmed");
     });
     await report.scenario("B09", "Place the fields by hand: right click, pick, drag, Send", async () => {
         const ann = await person(odoo, `Ann ${Date.now()}`);

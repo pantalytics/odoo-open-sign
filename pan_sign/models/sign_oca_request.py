@@ -18,6 +18,7 @@ _logger = logging.getLogger(__name__)
 STATUS_FIELDS = {
     "current_hash",
     "pan_completed_on",
+    "pan_data_hash",
     "pan_file_hash",
     "pan_imported",
     "pan_last_sent",
@@ -105,6 +106,11 @@ class SignOcaRequest(models.Model):
         readonly=True,
         help="Before 19.0.1.3.0 only the hash was kept.",
     )
+    pan_data_hash = fields.Char(
+        copy=False,
+        readonly=True,
+        help="SHA-256 of the document with the signatures it has so far.",
+    )
     pan_signed_hash = fields.Char(
         string="Signed document SHA-256", copy=False, readonly=True
     )
@@ -163,7 +169,16 @@ class SignOcaRequest(models.Model):
             parts = [refused.partner_id.name, refused.pan_refuse_reason]
             record.pan_refusal = ": ".join(p for p in parts if p) or False
 
-    @api.depends("state", "data", "pan_original_pdf", "pan_signed_pdf")
+    @api.depends(
+        "state",
+        "data",
+        "pan_data_hash",
+        "pan_file_hash",
+        "pan_original_hash",
+        "pan_original_pdf",
+        "pan_signed_hash",
+        "pan_signed_pdf",
+    )
     def _compute_pan_altered(self):
         """The files that are not what they were when they were hashed: changed in the
         database or on the disk, because Odoo itself does not let anyone."""
@@ -173,19 +188,23 @@ class SignOcaRequest(models.Model):
     def _pan_altered_files(self):
         self.ensure_one()
         request = self.sudo().with_context(bin_size=False)
-        files = [(_name(request, "pan_signed_pdf"), "pan_signed_pdf", "pan_file_hash")]
+        # A hash that is gone is as bad as another one, where there has to be one. What
+        # was sent or signed before this module, or in another app, never had it.
+        files = []
         if request.pan_original_kept or request.pan_original_pdf:
-            name = _name(request, "pan_original_pdf")
-            files.insert(0, (name, "pan_original_pdf", "pan_original_hash"))
-        if request.state == "2_signed":
-            files.append((_name(request, "data"), "data", "pan_signed_hash"))
+            files.append(("pan_original_pdf", request.pan_original_hash))
+        if request.pan_signed_pdf or request.pan_file_hash:
+            files.append(("pan_signed_pdf", request.pan_file_hash))
+        ours = request.pan_completed_on and not request.pan_imported
+        if request.state == "2_signed" and (ours or request.pan_signed_hash):
+            files.append(("data", request.pan_signed_hash))
         altered = [
-            name
-            for name, field, kept in files
-            if request[kept]
-            and pdf_pages.sha256(base64.b64decode(request[field] or b""))
-            != request[kept]
+            self.env._("Document") if field == "data" else _name(request, field)
+            for field, kept in files
+            if pdf_pages.sha256(base64.b64decode(request[field] or b"")) != kept
         ]
+        if request._pan_document_replaced():
+            altered.append(self.env._("Document"))
         signed = request.signer_ids.filtered("inalterable_hash")
         altered += signed.filtered("altered_hash").mapped("partner_id.display_name")
         return altered
@@ -265,6 +284,37 @@ class SignOcaRequest(models.Model):
     def _pan_document(self):
         self.ensure_one()
         return base64.b64decode(self.with_context(bin_size=False).data or b"")
+
+    def _pan_document_replaced(self):
+        """Whether an open request has another document than was sent, or than the last
+        signer left."""
+        self.ensure_one()
+        kept = self.sudo().pan_data_hash
+        if self.state != "0_sent" or (self.pan_imported and not kept):
+            return False
+        return pdf_pages.sha256(self.sudo()._pan_document()) != kept
+
+    def _pan_stopped(self):
+        """Why nobody can sign this open request, or False."""
+        self.ensure_one()
+        if self.state != "0_sent":
+            return False
+        if self._pan_document_replaced():
+            return self.env._(
+                "This document was changed after it was sent. Ask for a new one."
+            )
+        return self._pan_record_changed()
+
+    def _pan_record_changed(self):
+        """What to say when the record is not what was printed any more, or False."""
+        self.ensure_one()
+        record = self._pan_source_record()
+        # A record of an app that has nothing to do with Sign has no digest.
+        if hasattr(record, "_pan_sign_changed") and record._pan_sign_changed(
+            self.sudo().pan_record_digest
+        ):
+            return record._pan_sign_changed_text()
+        return False
 
     def _pan_is_expired(self):
         self.ensure_one()
@@ -536,6 +586,8 @@ class SignOcaRequest(models.Model):
             )
         if self._pan_is_expired():
             raise ValidationError(_("Valid until is in the past."))
+        if changed := self._pan_record_changed():
+            raise UserError(changed)
         pdf = self._pan_document()
         pages = pdf_pages.checked_page_count(self.env, pdf)
         if any(item["page"] > pages for item in self.signatory_data.values()):
@@ -579,6 +631,7 @@ class SignOcaRequest(models.Model):
                 "pan_original_hash": pdf_pages.sha256(record._pan_document()),
                 "pan_original_pdf": base64.b64encode(record._pan_document()),
                 "pan_original_kept": True,
+                "pan_data_hash": pdf_pages.sha256(record._pan_document()),
             }
             if message:
                 vals["pan_message"] = message
@@ -624,6 +677,8 @@ class SignOcaRequest(models.Model):
         unsigned = self._pan_unsigned()
         if not unsigned:
             return
+        if stopped := self._pan_stopped():
+            raise UserError(f"{self.name}: {stopped}")
         self._pan_invite(
             unsigned, "pan_sign.mail_template_sign_reminder", "pan_reminder"
         )
@@ -674,6 +729,8 @@ class SignOcaRequest(models.Model):
             return
         record = self._pan_source_record()
         if hasattr(record, "_pan_sign_reminds") and not record._pan_sign_reminds():
+            return
+        if self._pan_stopped():
             return
         next_one = timedelta(days=self.pan_reminder_days)
         if self.pan_last_sent and self.pan_last_sent + next_one > fields.Datetime.now():

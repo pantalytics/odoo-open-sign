@@ -149,23 +149,32 @@ def sheets(pdf_bytes):
 def digitally_signed(reader):
     """Whether a signature field is filled in. Writing on the pages would undo it."""
 
-    def signed(node, kind, value, depth):
-        node = node.get_object()
-        if not isinstance(node, dict) or depth > 20:
-            return False
-        kind = node.get("/FT", kind)
-        value = node.get("/V", value)
-        if kind == "/Sig" and value is not None:
-            return isinstance(value.get_object(), dict)
-        kids = node.get("/Kids")
-        kids = kids.get_object() if kids is not None else []
-        return any(signed(kid, kind, value, depth + 1) for kid in kids)
+    def at(node, key, kind):
+        """What is there, or nothing when that is empty, points nowhere or is something
+        else than it should be."""
+        try:
+            found = node[key].get_object()
+        except Exception:
+            return kind()
+        return found if isinstance(found, kind) else kind()
 
-    form = reader.trailer["/Root"].get_object().get("/AcroForm")
-    fields = form.get_object().get("/Fields") if form is not None else None
-    if fields is None:
-        return False
-    return any(signed(field, None, None, 0) for field in fields.get_object())
+    form = at(at(reader.trailer, "/Root", dict), "/AcroForm", dict)
+    # Kids have the type and the value of their parent, unless they have their own.
+    waiting = [(at(form, "/Fields", list), "", None)]
+    visited = {}
+    while waiting:
+        fields, kind, value = waiting.pop()
+        for number in range(len(fields)):
+            node = at(fields, number, dict)
+            own_kind = at(node, "/FT", str) or kind
+            own_value = at(node, "/V", dict) or value
+            if own_kind == "/Sig" and own_value:
+                return True
+            seen = (id(node), own_kind, bool(own_value))
+            if node and seen not in visited:
+                visited[seen] = node
+                waiting.append((at(node, "/Kids", list), own_kind, own_value))
+    return False
 
 
 def checked_page_count(env, pdf_bytes):

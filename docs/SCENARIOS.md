@@ -119,7 +119,10 @@ script here, `✗` was not run, with the reason.
 | D01 | The same for turned, cropped and shifted pages at once | The same | http |
 | S22 | 200 pages | Start goes to the field; signed with every page | browser |
 | S23 | A PDF with form fields | Nothing to type in them; what was in them stays | browser |
-| D02 | One byte of the document changed in the database | A red line on the request | unit |
+| D02 | One byte of a document changed in the database, open or signed | A red line on the request; an open one cannot be signed | unit |
+| D08 | The document replaced before anyone signed, or when half have signed | The same | unit |
+| D09 | A kept hash emptied in the database | A red line; no red line where there never was a hash | unit |
+| D10 | A PDF with a form that is empty, points nowhere or goes round in circles | No signature, so it is sent | unit |
 | D03 | The document, its fields or signers changed in Odoo | Refused, for administrators too | unit |
 | D04 | The log changed or deleted | Refused | unit |
 | D05 | A PDF that already has a digital signature | Refused, says so. An empty signature field is fine | unit |
@@ -140,13 +143,20 @@ script here, `✗` was not run, with the reason.
 | Id | Who | What | Expected | Covered |
 |---|---|---|---|---|
 | Q01 | Sales | Send for signature | The quotation is printed, the customer asked | unit |
-| B06 | Sales | Changes the price after sending | A warning; Send again cancels the first link | browser |
+| B06 | Sales | Changes the price after sending | A warning, and the link says the quotation changed; Send again cancels the first link | browser |
+| S31 | Customer | Has the page open while the price changes | Told on Sign, nothing signed | browser |
+| Q10 | Sales | Changes the price after sending, then confirms | The old document can no longer be signed; the warning stays | unit |
+| B13 | Sales | Changes the price after it was signed, then confirms | A note: confirmed at the new total, the signed document is of an earlier version | browser |
+| Q11 | Customer | Signs, then accepts another total in the portal | The same note | http |
+| Q12 | Customer | Accepts a changed quotation in the portal, then opens the old link | The old document can no longer be signed | http |
+| Q13 | Sales | Confirms, or changes what is not on the quotation; merges the customer | No change, it can be signed | unit |
+| Q14 | Sales | Sends a print from before a change, or a reminder for one | Refused, says so | unit |
 | B07 | Sales | Cancels the quotation | The link does not sign any more | browser |
 | Q02 | Sales | Deletes the quotation | The same | unit |
 | Q03 | A colleague | Sends it again | The first request is cancelled too | unit |
 | B08 | Customer | Signs | The signed PDF is in the chatter | browser |
-| Q04 | Customer, sales | Accepts in the portal, or the order is confirmed by hand | Reminders stop, the request stays open and can be signed | unit |
-| Q05 | Customer | Switches an optional line on in the portal | The quotation says it changed; the request stays open | http |
+| Q04 | Customer, sales | Accepts in the portal, or the order is confirmed by hand, unchanged | Reminders stop, the request stays open and can be signed | unit |
+| Q05 | Customer | Switches an optional line on in the portal | The quotation says it changed; the old request can no longer be signed | http, unit |
 | Q06 | Customer | Declines in the portal | The request is cancelled, by the customer in the log | http |
 | Q07 | Sales | Changes the rate of a tax, an address, the reference or the delivery date | The quotation says it changed | unit |
 | Q08 | Sales | Sends another document from the quotation | The request for the quotation stays open | unit |
@@ -161,7 +171,7 @@ script here, `✗` was not run, with the reason.
 | G03 | Signer with a login | Sees a draft | Not shown | unit |
 | G04 | Anybody | Downloads by guessing a number | 404 | http |
 | G05 | Administrator | Deletes a request that was sent | Refused | unit |
-| U01 | Administrator | Upgrades from 19.0.1.0.0 and 19.0.1.4.1 with open, half signed and signed requests, and contacts merged before and after | All go on, links keep working, nothing shows as changed | by hand |
+| U01 | Administrator | Upgrades from 19.0.1.0.0 and 19.0.1.4.1 with open, half signed and signed requests, quotations among them, and contacts merged before and after | All go on, links keep working, nothing shows as changed | by hand |
 | U02 | Administrator | Uninstalls and installs again | The log stays, sending works | by hand |
 | U03 | Administrator | Deleted or changed a mail template or role, then upgrades | Stays that way | unit |
 | U04 | admin and demo | Every menu of Sign and Sales, and one record in each | No error | by hand |

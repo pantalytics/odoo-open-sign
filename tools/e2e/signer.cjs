@@ -191,6 +191,26 @@ const blue = (r, g, b) => b - Math.max(r, g) > 40;
             check((await signs(request)) === 0, "signed after cancelling");
         })
     );
+    await report.scenario("S31", "The quotation changes while the page is open: told on Sign, nothing signed", async () => {
+        const customer = await person(odoo, `Customer ${Date.now()}`);
+        const [product] = await odoo.search("product.product", [["sale_ok", "=", true]], ["id"], {limit: 1});
+        const quote = await odoo.create("sale.order", {partner_id: customer.id, order_line: [[0, 0, {product_id: product.id, price_unit: 100}]]});
+        const visitor = await browser.newContext({viewport: {width: 1280, height: 900}});
+        const page = await visitor.newPage();
+        try {
+            const request = await send(odoo, [customer], {record: ["sale.order", quote], source: "report"});
+            await open(page, await link(odoo, customer));
+            await fillSignature(page);
+            const [line] = await odoo.search("sale.order.line", [["order_id", "=", quote]], ["id"]);
+            await odoo.call("sale.order.line", "write", [[line.id], {price_unit: 150}]);
+            await button(page).click();
+            const said = await page.locator(".o_pan_sign_page").innerText({timeout: 10000});
+            check(said.includes("This quotation changed. Ask for a new one."), said);
+            check((await signs(request)) === 0, "signed at the old price");
+        } finally {
+            await visitor.close();
+        }
+    });
     await report.scenario("S14", "A link that is cancelled, wrong, or of another signer opens nothing", () =>
         visit(async ({page, url, request}) => {
             const [, id, token] = /document\/(\d+)\/(.+)$/.exec(url);

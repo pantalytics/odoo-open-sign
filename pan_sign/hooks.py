@@ -1,3 +1,4 @@
+import base64
 import hashlib
 
 from .models.signing_links import without_links
@@ -14,6 +15,8 @@ def post_init_hook(env):
     decide_where_to_post(env)
     clean_messages(env)
     remember_what_was_kept(env)
+    remember_open_documents(env)
+    tell_prints_apart(env)
     open_to_administrators(env)
 
 
@@ -82,6 +85,47 @@ def remember_what_was_kept(env):
             signer.pan_signed_partner = partner
         signer.invalidate_recordset()
         signer.request_id.invalidate_recordset()
+
+
+def remember_open_documents(env):
+    """The hash of the document of every open request. It has to be the document that
+    was sent, or that the last signer left: sign_oca keeps the SHA-1 of that one. When
+    it is another one, that hash is kept, so that it shows."""
+    requests = env["sign.oca.request"].with_context(active_test=False, bin_size=False)
+    for request in requests.search(
+        [("state", "=", "0_sent"), ("pan_data_hash", "=", False)]
+    ):
+        document = base64.b64decode(request.data or b"")
+        found = hashlib.sha256(document).hexdigest()
+        if any(request.signer_ids.mapped("signed_on")):
+            left = request.current_hash
+            if left and left != hashlib.sha1(document).hexdigest():
+                found = left
+        elif request.pan_original_hash:
+            found = request.pan_original_hash
+        request.pan_data_hash = found
+        request.invalidate_recordset()
+
+
+def tell_prints_apart(env):
+    """Whether a request that went out before this was kept is a print of its record:
+    those have the name of the record."""
+    env.flush_all()
+    env.cr.execute(
+        "UPDATE sign_oca_request SET pan_printed = 'no' WHERE pan_printed IS NULL "
+        "AND (record_ref IS NULL OR template_id IS NOT NULL)"
+    )
+    env.invalidate_all()
+    requests = env["sign.oca.request"].with_context(active_test=False)
+    for request in requests.search([("pan_printed", "=", False)]):
+        env.cr.execute(
+            "SELECT split_part(record_ref, ',', 1) FROM sign_oca_request WHERE id = %s",
+            [request.id],
+        )
+        model = env.cr.fetchone()[0]
+        record = request._pan_source_record() if model in env else None
+        printed = bool(record) and record.display_name == request.name
+        request.pan_printed = "yes" if printed else "no"
 
 
 def _merged_contact(signer):

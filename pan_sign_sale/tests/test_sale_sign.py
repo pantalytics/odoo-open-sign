@@ -1,9 +1,12 @@
 import base64
+import hashlib
+import json
 from datetime import timedelta
 from unittest.mock import patch
 
 from odoo import fields, http
-from odoo.addons.pan_sign.tests.common import sample_pdf
+from odoo.addons.pan_sign.tests.common import sample_pdf, signature_png
+from odoo.exceptions import UserError
 from odoo.tests import HttpCase, TransactionCase, tagged
 
 
@@ -34,6 +37,30 @@ class SaleSignCase:
         ):
             wizard.action_send()
         return self.order._pan_sign_requests().sorted("id")[-1]
+
+    def fill_in(self, request):
+        values = {"signature": signature_png(), "text": "Quote Customer"}
+        request.signer_ids.sudo().action_sign(
+            {
+                key: dict(item, value=values.get(item["field_type"]))
+                for key, item in request.signatory_data.items()
+            }
+        )
+
+    def notes(self):
+        return self.order.message_ids.filtered(
+            lambda m: "is of an earlier version" in (m.body or "")
+        )
+
+    def assertRefused(self, request):
+        self.env.flush_all()
+        self.env.invalidate_all()
+        with self.assertRaisesRegex(
+            UserError, "This quotation changed. Ask for a new one."
+        ):
+            self.fill_in(request)
+        self.assertEqual(request.state, "0_sent")
+        self.assertFalse(request.signer_ids.signed_on)
 
     def outdated(self):
         self.env.flush_all()
@@ -191,6 +218,143 @@ class TestSaleSign(SaleSignCase, TransactionCase):
         cron()
         self.assertEqual(request.pan_reminder_count, 1)
 
+    def test_a_changed_quotation_is_not_signed(self):
+        request = self.send()
+        self.order.order_line.price_unit = 150
+        self.assertRefused(request)
+        self.order.order_line.price_unit = 100
+        self.fill_in(request)
+        self.assertEqual(request.state, "2_signed")
+
+    def test_confirmed_after_a_change_the_old_document_is_not_signed(self):
+        request = self.send()
+        self.order.order_line.price_unit = 150
+        self.order.action_confirm()
+        self.assertTrue(self.outdated())
+        self.assertRefused(request)
+
+    def test_a_changed_quotation_gets_no_reminders(self):
+        request = self.send()
+        request.pan_last_sent = fields.Datetime.now() - timedelta(days=4)
+        self.order.order_line.price_unit = 150
+        self.env["sign.oca.request"]._cron_pan_sign_reminders()
+        self.assertEqual(request.pan_reminder_count, 0)
+        with self.assertRaisesRegex(UserError, "This quotation changed"):
+            request.action_pan_remind()
+
+    def test_a_print_from_before_a_change_is_not_sent(self):
+        request = self.send(placement="manual")
+        request.add_item(
+            {
+                "field_id": self.env.ref("sign_oca.sign_field_signature").id,
+                "page": 1,
+                "position_x": 10,
+                "position_y": 10,
+                "width": 30,
+                "height": 10,
+            }
+        )
+        self.order.order_line.price_unit = 150
+        with self.assertRaisesRegex(UserError, "This quotation changed"):
+            request.action_send()
+
+    def test_what_is_no_change(self):
+        request = self.send()
+        self.order.write(
+            {
+                "user_id": False,
+                "origin": "Fair",
+                "tag_ids": [(0, 0, {"name": "Spring"})],
+                "signed_by": "Somebody",
+            }
+        )
+        self.customer.write({"phone": "+31 20 555 0100", "name": "Quote Customer Ltd"})
+        self.assertFalse(self.outdated())
+        self.order.action_confirm()
+        self.assertFalse(self.outdated())
+        self.assertFalse(self.notes())
+        self.fill_in(request)
+        self.assertEqual(request.state, "2_signed")
+
+    def test_a_customer_that_was_merged_is_no_change(self):
+        stays = self.env["res.partner"].create(
+            {"name": "Quote Customer", "email": "customer@example.com"}
+        )
+        request = self.send()
+        changed = self.order.copy()
+        first, self.order = self.order, changed
+        other = self.send()
+        changed.order_line.price_unit = 150
+        self.order = first
+        self.env["base.partner.merge.automatic.wizard"]._merge(
+            [self.customer.id, stays.id], stays
+        )
+        self.env.invalidate_all()
+        self.assertEqual(self.order.partner_id, stays)
+        self.assertFalse(self.outdated())
+        self.fill_in(request)
+        self.assertEqual(request.state, "2_signed")
+        self.assertRefused(other)
+
+    def kept_before(self, order, down_payments=True):
+        """What 19.0.1.1.0 kept of a quotation: fewer fields."""
+        lines = order.order_line.sorted()
+        if not down_payments:
+            lines = lines.filtered(lambda line: not line.is_downpayment)
+        says = [
+            order.partner_id.id,
+            order.currency_id.id,
+            order.payment_term_id.id,
+            str(order.validity_date or ""),
+            str(order.note or ""),
+            [
+                [
+                    line.display_type or "",
+                    line.name or "",
+                    line.product_uom_qty,
+                    line.product_uom_id.id,
+                    line.price_unit,
+                    line.discount,
+                    sorted(line.tax_ids.ids),
+                ]
+                for line in lines
+            ],
+        ]
+        return hashlib.sha256(json.dumps(says).encode()).hexdigest()
+
+    def test_only_what_was_kept_is_compared(self):
+        """An upgrade refuses nobody: a request has the fields of its own version."""
+        request = self.send()
+        request.pan_record_digest = self.kept_before(self.order)
+        self.assertFalse(self.outdated())
+        self.order.client_order_ref = "PO 7"
+        self.assertFalse(self.outdated(), "this was not kept, so nobody knows")
+        self.order.order_line.price_unit = 150
+        self.assertTrue(self.outdated())
+        self.assertRefused(request)
+        request.pan_record_digest = False
+        self.assertFalse(self.outdated())
+        self.fill_in(request)
+        self.assertEqual(request.state, "2_signed")
+
+    def test_confirmed_with_another_total_than_was_signed(self):
+        self.order.order_line.tax_ids = False
+        request = self.send()
+        self.fill_in(request)
+        self.order.order_line.price_unit = 150
+        self.order.action_confirm()
+        self.assertEqual(self.order.state, "sale")
+        self.assertIn(
+            "Confirmed at 150.00. The signed document is of an earlier version.",
+            self.notes().body,
+        )
+        self.assertEqual(self.notes().subtype_id, self.env.ref("mail.mt_note"))
+
+    def test_confirmed_as_it_was_signed(self):
+        self.fill_in(self.send())
+        self.order.action_confirm()
+        self.assertFalse(self.notes())
+
 
 @tagged("post_install", "-at_install")
 class TestSalePortal(SaleSignCase, HttpCase):
@@ -259,4 +423,56 @@ class TestSalePortal(SaleSignCase, HttpCase):
         self.env.invalidate_all()
         self.assertGreater(self.order.amount_total, total)
         self.assertTrue(self.outdated())
-        self.assertEqual(request.state, "0_sent")
+        self.assertRefused(request)
+
+    def page(self, request):
+        signer = request.signer_ids.sudo()
+        return self.url_open(f"/sign_oca/document/{signer.id}/{signer.access_token}")
+
+    def test_the_page_says_that_the_quotation_changed(self):
+        request = self.send()
+        self.authenticate(None, None)
+        self.assertNotIn("This quotation changed", self.page(request).text)
+        self.order.order_line.price_unit = 150
+        text = self.page(request).text
+        self.assertIn("This quotation changed. Ask for a new one.", text)
+        self.assertNotIn("not your turn", text)
+        signer = request.signer_ids.sudo()
+        answer = self.make_jsonrpc_request(
+            f"/sign_oca/sign/{signer.id}/{signer.access_token}", {"items": {}}
+        )
+        self.assertEqual(answer["url"], signer.access_url, "the page tells why")
+        self.assertFalse(signer.signed_on)
+
+    def test_accepted_in_the_portal_at_another_total_than_was_signed(self):
+        self.order.order_line.tax_ids = False
+        self.fill_in(self.send())
+        self.order.order_line.price_unit = 150
+        self.accept()
+        self.assertIn("Confirmed at 150.00.", self.notes().body)
+        self.assertEqual(self.notes().author_id, self.env.ref("base.partner_root"))
+
+    def test_accepted_in_the_portal_and_then_the_old_document(self):
+        request = self.send()
+        self.order.order_line.price_unit = 150
+        self.accept()
+        self.assertFalse(self.notes(), "nothing was signed")
+        self.assertIn("This quotation changed.", self.page(request).text)
+        self.assertRefused(request)
+
+    def accept(self):
+        self.order.write(
+            {"require_signature": True, "require_payment": False, "state": "sent"}
+        )
+        token = self.order._portal_ensure_token()
+        self.authenticate(None, None)
+        self.make_jsonrpc_request(
+            f"/my/orders/{self.order.id}/accept",
+            {
+                "access_token": token,
+                "name": "Quote Customer",
+                "signature": signature_png().partition(",")[2],
+            },
+        )
+        self.env.invalidate_all()
+        self.assertEqual(self.order.state, "sale")

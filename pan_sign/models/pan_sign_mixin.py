@@ -51,6 +51,14 @@ class PanSignMixin(models.AbstractModel):
         False: nobody is told."""
         return False
 
+    def _pan_sign_changed(self, digest):
+        """Whether the record says something else than when ``digest`` was taken."""
+        return bool(digest) and digest != self._pan_sign_digest()
+
+    def _pan_sign_changed_text(self):
+        """What a signer reads instead of the document when the record changed."""
+        return self.env._("This document changed. Ask for a new one.")
+
     def _pan_sign_replaces_open(self):
         """Whether sending again takes the place of a request that is still open."""
         return False

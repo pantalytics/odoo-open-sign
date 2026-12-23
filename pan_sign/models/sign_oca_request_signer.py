@@ -128,6 +128,7 @@ class SignOcaRequestSigner(models.Model):
             and not self.signed_on
             and not request._pan_is_expired()
             and self._pan_is_turn()
+            and not request._pan_stopped()
         )
 
     def _pan_may_read(self):
@@ -198,6 +199,8 @@ class SignOcaRequestSigner(models.Model):
             raise UserError(
                 self.env._("It is not your turn yet. You get a mail when it is.")
             )
+        if stopped := request._pan_stopped():
+            raise UserError(stopped)
         if not signer.pan_email:
             signer.pan_email = signer.partner_id.email
         signer = signer.with_context(
@@ -210,6 +213,7 @@ class SignOcaRequestSigner(models.Model):
             longitude=longitude,
         )
         signer.pan_signed_partner = signer.partner_id.id
+        request.pan_data_hash = pdf_pages.sha256(request._pan_document())
         if request.pan_managed and request.state == "2_signed":
             request._pan_finalize()
         else:

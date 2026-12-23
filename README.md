@@ -46,10 +46,12 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
   template can be for some people or groups only, and carries tags, a message
   and for how many days a request made from it is valid.
 - **A quotation that changes.** When the lines, prices, customer or terms change after
-  sending, the quotation says so. Printing and sending it again cancels the earlier
-  request, and so do cancelling and deleting the quotation, so an old price is not
-  signed. Another document sent from the quotation leaves its request open. Once the
-  order is confirmed there are no more reminders; the request can still be signed.
+  sending, the quotation says so and the document that is out can no longer be signed:
+  the link tells the customer to ask for a new one. Printing and sending it again cancels
+  the earlier request, and so do cancelling and deleting the quotation. Another document
+  sent from the quotation leaves its request open. Once the order is confirmed there are
+  no more reminders; a request for the same quotation can still be signed. When it was
+  signed at another total than it is confirmed at, a note on the order says so.
 - **Valid until.** After that day nobody can sign, the request is
   cancelled with a line in its log, and the sender gets a mail.
 
@@ -155,8 +157,9 @@ address is the one Odoo sees: behind a proxy, turn on `proxy_mode`.
 
 The request compares its files with these hashes, and the signatures with the hash chain
 `sign_oca` keeps over them (`inalterable_hash`), each time it is opened. A file or a
-signature that was changed outside Odoo shows as a red line. Merging the contact of a
-signer does not. Requests sent before 19.0.1.3.0 have the hash of the document as it was
+signature that was changed outside Odoo, or a hash that is gone, shows as a red line, and
+a document that was replaced while the request is open cannot be signed. Merging the
+contact of a signer does not count as a change. Requests sent before 19.0.1.3.0 have the hash of the document as it was
 sent, not the file. Someone who changes the
 file and its hash in the database is not noticed there; the mailed copy still shows it.
 
@@ -178,6 +181,8 @@ one.
   changed and does not bring back what you deleted.
   Coming from 19.0.1.0.0, the first reminder of a request that is still open has
   a new link, and the link in the earlier mail stops working.
+  A quotation sent before 19.0.1.5.0 can be signed when it changed as well: what it said
+  at sending was not kept.
 - **Uninstalling.** Export the signed documents first (Signed PDF on each
   request). The fields of this module go with it: the signed copy kept with
   the request, the hashes and the addresses in the log. What stays: the signed
