@@ -1,47 +1,16 @@
 import base64
-import json
 from io import BytesIO
 
 from odoo.tests import HttpCase, tagged
+from odoo.tools import mute_logger
 from odoo.tools.pdf import PdfReader
 
 from ..models import pdf_pages
-from .common import PanSignCase, signature_png
+from .common import SignerCase
 
 
 @tagged("post_install", "-at_install")
-class TestSignerFlow(PanSignCase, HttpCase):
-    def rpc(self, url, **params):
-        response = self.url_open(
-            url,
-            data=json.dumps({"jsonrpc": "2.0", "method": "call", "params": params}),
-            headers={
-                "Content-Type": "application/json",
-                "User-Agent": "PanSignTest/1.0",
-            },
-        )
-        response.raise_for_status()
-        payload = response.json()
-        self.assertNotIn("error", payload, payload.get("error"))
-        return payload["result"]
-
-    def sign(self, signer, overrides=None):
-        """Do what the signer's browser does: read the fields, fill them, send them."""
-        base = f"{signer.id}/{signer.access_token}"
-        info = self.rpc(f"/sign_oca/info/{base}")
-        items = {}
-        for key, item in info["items"].items():
-            item = dict(item)
-            if item["role_id"] == info["role_id"]:
-                kind = item["field_type"]
-                item["value"] = (
-                    signature_png() if kind == "signature" else "typed by the browser"
-                )
-                item.update((overrides or {}).get(kind, {}))
-            items[key] = item
-        self.rpc(f"/sign_oca/sign/{base}", items=items)
-        return info
-
+class TestSignerFlow(SignerCase, HttpCase):
     def test_signer_flow_attaches_signed_pdf_with_audit_trail(self):
         request = self.send(self.signer_a)
         signer = request.signer_ids
@@ -142,3 +111,55 @@ class TestSignerFlow(PanSignCase, HttpCase):
         self.assertEqual(request.state, "2_signed")
         self.assertTrue(request.pan_signed_attachment_id)
         self.assertEqual(len(request.signer_ids.filtered("signed_on")), 2)
+
+    def test_what_the_signer_types_is_text(self):
+        """Markup in a name is printed as it was typed, and names keep their letters."""
+        request = self.send(self.signer_a)
+        self.env.flush_all()
+        typed = 'Łucja & Zoon <b>BV</b> <img src="file:///etc/hostname"/>'
+        self.sign(request.signer_ids, overrides={"text": {"value": typed}})
+        request.invalidate_recordset()
+        self.assertEqual(request.state, "2_signed")
+        page = PdfReader(BytesIO(base64.b64decode(request.data))).pages[-1]
+        text = " ".join(page.extract_text().split())
+        self.assertIn("Łucja & Zoon <b>BV</b>", text)
+        self.assertIn("<img", text)
+
+    def test_a_signature_that_is_no_image_does_not_sign(self):
+        request = self.send(self.signer_a)
+        signer = request.signer_ids
+        self.env.flush_all()
+        with mute_logger("odoo.http"), self.assertRaises(AssertionError):
+            self.sign(
+                signer,
+                overrides={"signature": {"value": "data:image/png;base64,AAAA"}},
+            )
+        signer.invalidate_recordset()
+        self.assertFalse(signer.signed_on)
+        self.sign(signer)
+        signer.invalidate_recordset()
+        self.assertTrue(signer.signed_on)
+
+    def test_the_sender_hears_that_it_is_signed(self):
+        request = self.send(self.signer_a)
+        self.env.flush_all()
+        self.sign(request.signer_ids)
+        told = self.env["mail.message"].search(
+            [("subject", "=like", "Signed by everyone%")]
+        )
+        self.assertEqual(told.partner_ids, self.env.user.partner_id)
+        self.assertEqual(told.attachment_ids, request.pan_signed_attachment_id)
+
+    def test_the_signed_copy_stays_with_the_request(self):
+        """The file on the record is a copy: changing it changes nothing here."""
+        request = self.send(self.signer_a)
+        signer = request.signer_ids
+        self.env.flush_all()
+        self.sign(signer)
+        request.invalidate_recordset()
+        content = request.pan_signed_attachment_id.raw
+        self.assertEqual(request.pan_file_hash, pdf_pages.sha256(content))
+        request.pan_signed_attachment_id.unlink()
+        self.env.flush_all()
+        download = self.url_open(f"/pan_sign/signed/{signer.id}/{signer.access_token}")
+        self.assertEqual(download.content, content)

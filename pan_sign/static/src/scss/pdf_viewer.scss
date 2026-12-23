@@ -1,0 +1,5 @@
+// The viewer's own pens and text draw on the screen only: they sign nothing.
+#editorModeButtons,
+#editorModeSeparator {
+    display: none !important;
+}

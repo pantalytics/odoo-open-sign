@@ -1,4 +1,5 @@
 import base64
+import re
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
@@ -83,12 +84,18 @@ class PanSignSend(models.TransientModel):
         record = self.env[self.res_model].browse(self.res_id).exists()
         if not record:
             raise UserError(self.env._("The record is gone."))
+        record.check_access("read")
         return record
+
+    def _company(self, record):
+        """The company of the record is the one that asks for the signature."""
+        company = record is not None and "company_id" in record._fields
+        return (company and record.company_id) or self.env.company
 
     @api.onchange("upload_name")
     def _onchange_upload_name(self):
         if self.upload_name and not self.name:
-            self.name = self.upload_name.removesuffix(".pdf")
+            self.name = re.sub(r"\.pdf$", "", self.upload_name, flags=re.IGNORECASE)
 
     def _pan_render_report(self):
         content, kind = self.env["ir.actions.report"]._render_qweb_pdf(
@@ -122,7 +129,7 @@ class PanSignSend(models.TransientModel):
         }
         if self.placement == "manual":
             return {}
-        pages = pdf_pages.page_count(pdf)
+        pages = pdf_pages.checked_page_count(self.env, pdf)
         data = {}
         item_id = 1
         for index, role in enumerate(roles):
@@ -170,6 +177,7 @@ class PanSignSend(models.TransientModel):
             )
         record = self._record()
         pdf = self._document_pdf()
+        pdf_pages.checked_page_count(self.env, pdf)
         if self.placement == "page":
             labels = {
                 "heading": self.env._("Signatures"),
@@ -184,7 +192,6 @@ class PanSignSend(models.TransientModel):
                 self.name, signers.mapped("partner_id.name"), labels
             )
             pdf = merge_pdf([pdf, page])
-        original_hash = pdf_pages.sha256(pdf)
         roles = [self.env.ref(xmlid) for xmlid in ROLE_XMLIDS[: len(signers)]]
         request = self.env["sign.oca.request"].create(
             {
@@ -192,10 +199,10 @@ class PanSignSend(models.TransientModel):
                 "filename": f"{self.name}.pdf",
                 "data": base64.b64encode(pdf),
                 "record_ref": f"{record._name},{record.id}" if record else False,
+                "company_id": self._company(record).id,
                 "pan_message": self.message,
                 "pan_valid_until": self.valid_until,
                 "pan_managed": True,
-                "pan_original_hash": original_hash,
                 "pan_reminder_days": self.reminder_days,
                 "signatory_data": self._signatory_data(pdf, roles),
                 "signer_ids": [
@@ -211,7 +218,18 @@ class PanSignSend(models.TransientModel):
         request.action_send(message=self.message or "")
         if not record:
             return request.get_formview_action()
-        return {"type": "ir.actions.act_window_close"}
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "type": "success",
+                "message": self.env._(
+                    "Sent for signature to %(names)s.",
+                    names=", ".join(signers.mapped("partner_id.display_name")),
+                ),
+                "next": {"type": "ir.actions.act_window_close"},
+            },
+        }
 
 
 class PanSignSendSigner(models.TransientModel):

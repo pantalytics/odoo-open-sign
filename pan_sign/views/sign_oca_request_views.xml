@@ -10,7 +10,7 @@
                     string="Send reminder"
                     type="object"
                     name="action_pan_remind"
-                    invisible="not pan_managed or state != '0_sent'"
+                    invisible="not pan_can_edit or not pan_managed or state != '0_sent'"
                     groups="sign_oca.sign_oca_group_user"
                 />
             </xpath>
@@ -18,7 +18,15 @@
                 <attribute name="string">Place Fields</attribute>
             </xpath>
             <xpath expr="//button[@name='cancel']" position="attributes">
-                <attribute name="invisible">state not in ('0_sent', '1_draft')</attribute>
+                <attribute name="invisible">not pan_can_edit or state not in ('0_sent', '1_draft')</attribute>
+                <attribute name="confirm">Nobody can sign this document any more. Cancel it?</attribute>
+            </xpath>
+            <xpath expr="//button[@name='action_send']" position="attributes">
+                <attribute name="invisible">not pan_can_edit or state != '1_draft'</attribute>
+                <attribute name="class">btn-primary</attribute>
+            </xpath>
+            <xpath expr="//div[hasclass('oe_title')]//field[@name='name']" position="attributes">
+                <attribute name="readonly">state != '1_draft'</attribute>
             </xpath>
             <xpath expr="//field[@name='data']" position="attributes">
                 <attribute name="string">Document</attribute>
@@ -31,12 +39,26 @@
                     <span invisible="state != '1_draft'">It was still waiting for signatures. Nothing was sent again: press Send to ask for them.</span>
                 </div>
             </xpath>
+            <xpath expr="//sheet" position="before">
+                <field name="pan_can_edit" invisible="1" />
+                <div class="alert alert-warning mb-0" role="status" invisible="not pan_refusal">
+                    Refused by <field name="pan_refusal" class="d-inline" />
+                </div>
+            </xpath>
+            <xpath expr="//field[@name='record_ref']" position="attributes">
+                <attribute name="string">Record</attribute>
+                <attribute name="invisible">state != '1_draft' and not record_ref</attribute>
+            </xpath>
+            <xpath expr="//field[@name='signer_ids']/list/field[@name='partner_id']" position="attributes">
+                <attribute name="string">Signer</attribute>
+            </xpath>
             <xpath expr="//field[@name='record_ref']" position="after">
                 <field name="pan_tag_ids" widget="many2many_tags" options="{'color_field': 'color'}" />
                 <field name="pan_valid_until" readonly="state not in ('1_draft', '0_sent')" />
             </xpath>
             <xpath expr="//field[@name='signer_ids']/list" position="inside">
-                <field name="pan_email" optional="hide" />
+                <field name="pan_email" optional="show" />
+                <field name="pan_refused_on" optional="hide" />
                 <field name="pan_identified_by" optional="hide" />
             </xpath>
             <xpath expr="//field[@name='signer_ids']" position="after">
@@ -51,6 +73,7 @@
                     <group>
                         <field name="pan_completed_on" />
                         <field name="pan_signed_attachment_id" />
+                        <field name="pan_file_hash" />
                         <field name="pan_original_hash" />
                         <field name="pan_signed_hash" />
                     </group>
@@ -67,7 +90,48 @@
             <kanban position="attributes">
                 <attribute name="create">false</attribute>
             </kanban>
+            <xpath expr="//t[@t-name='card']//field[@name='name']" position="after">
+                <div class="d-flex align-items-center gap-2 mt-1">
+                    <field
+                        name="state"
+                        widget="badge"
+                        decoration-info="state == '0_sent'"
+                        decoration-success="state == '2_signed'"
+                        decoration-danger="state == '3_cancel'"
+                    />
+                    <span class="text-muted small"><field name="signed_count" />/<field name="signer_count" /> signed</span>
+                </div>
+            </xpath>
         </field>
+    </record>
+
+    <record id="sign_oca_request_signer_form_view" model="ir.ui.view">
+        <field name="name">sign.oca.request.signer.form (in pan_sign)</field>
+        <field name="model">sign.oca.request.signer</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_request_signer_form_view" />
+        <field name="arch" type="xml">
+            <field name="signed_on" position="attributes">
+                <attribute name="readonly">1</attribute>
+            </field>
+            <field name="latitude" position="attributes">
+                <attribute name="readonly">1</attribute>
+            </field>
+            <field name="longitude" position="attributes">
+                <attribute name="readonly">1</attribute>
+            </field>
+        </field>
+    </record>
+
+    <record id="sign_oca.sign_oca_request_act_window" model="ir.actions.act_window">
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No signature requests yet</p>
+            <p>Send a document, or send one from its own record.</p>
+        </field>
+    </record>
+
+    <!-- The app opens on what was sent and what came back. -->
+    <record id="sign_oca.sign_oca_request_menu" model="ir.ui.menu">
+        <field name="sequence" eval="5" />
     </record>
 
     <record id="sign_oca_request_search_view" model="ir.ui.view">

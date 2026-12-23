@@ -97,13 +97,18 @@ class TestTemplates(PanSignCase, TransactionCase):
         self.assertEqual(request.state, "0_sent")
 
     def test_expired_request(self):
-        request = self.send(self.signer_a, valid_until="2020-01-01")
+        request = self.send(self.signer_a, valid_until="2099-01-01")
+        request.write({"pan_valid_until": "2020-01-01", "user_id": self.ann.id})
         with self.assertRaises(UserError):
             request.signer_ids.action_sign({})
         mails = self.env["mail.mail"].search_count([])
         self.env["sign.oca.request"]._cron_pan_sign_reminders()
         self.assertEqual(request.state, "3_cancel")
-        self.assertEqual(self.env["mail.mail"].search_count([]), mails)
+        # The signer hears nothing, the sender does.
+        new = self.env["mail.mail"].search([], limit=1, order="id desc")
+        self.assertEqual(self.env["mail.mail"].search_count([]), mails + 1)
+        self.assertIn("Expired", new.subject)
+        self.assertEqual(new.recipient_ids, request.user_id.partner_id)
 
     def test_document_without_a_record(self):
         Wizard = self.env["pan.sign.send"].with_user(self.ann)

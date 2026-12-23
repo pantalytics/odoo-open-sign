@@ -35,4 +35,94 @@
         <field name="domain_force">[(1, '=', 1)]</field>
         <field name="groups" eval="[(4, ref('sign_oca.sign_oca_group_manager'))]" />
     </record>
+    <!-- Requests: who sent it, who follows it and who has to sign it. -->
+    <record id="sign_oca.sign_oca_request_rule_user_read" model="ir.rule">
+        <field name="name">Sign request: sent, followed or to sign</field>
+        <field name="domain_force">['|', '|', ('user_id', '=', user.id), ('message_partner_ids', 'in', user.partner_id.ids), '&amp;', ('state', '!=', '1_draft'), ('signer_ids.partner_id', '=', user.partner_id.id)]</field>
+    </record>
+    <record id="sign_oca.sign_oca_request_signer_rule_user_read" model="ir.rule">
+        <field name="name">Sign request signer: of a request you see</field>
+        <field name="domain_force">['|', '|', ('request_id.user_id', '=', user.id), ('request_id.message_partner_ids', 'in', user.partner_id.ids), '&amp;', ('request_id.state', '!=', '1_draft'), ('request_id.signer_ids.partner_id', '=', user.partner_id.id)]</field>
+    </record>
+    <record id="sign_oca.sign_oca_request_signer_rule_base_user_read" model="ir.rule">
+        <field name="name">Sign request signer: of a request you sign</field>
+        <field name="domain_force">[('request_id.state', '!=', '1_draft'), ('request_id.signer_ids.partner_id', '=', user.partner_id.id)]</field>
+    </record>
+    <record id="rule_request_base_read" model="ir.rule">
+        <field name="name">Sign request: to sign</field>
+        <field name="model_id" ref="sign_oca.model_sign_oca_request" />
+        <field name="domain_force">[('state', '!=', '1_draft'), ('signer_ids.partner_id', '=', user.partner_id.id)]</field>
+        <field name="groups" eval="[(4, ref('base.group_user'))]" />
+        <field name="perm_read" eval="1" />
+        <field name="perm_write" eval="0" />
+        <field name="perm_create" eval="0" />
+        <field name="perm_unlink" eval="0" />
+    </record>
+    <!-- Only who sent a request changes it. -->
+    <record id="rule_request_own" model="ir.rule">
+        <field name="name">Sign request: change your own</field>
+        <field name="model_id" ref="sign_oca.model_sign_oca_request" />
+        <field name="domain_force">[('user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('sign_oca.sign_oca_group_user'))]" />
+        <field name="perm_read" eval="0" />
+        <field name="perm_write" eval="1" />
+        <field name="perm_create" eval="1" />
+        <field name="perm_unlink" eval="1" />
+    </record>
+    <record id="rule_request_all" model="ir.rule">
+        <field name="name">Sign request: change all</field>
+        <field name="model_id" ref="sign_oca.model_sign_oca_request" />
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('sign_oca.sign_oca_group_manager'))]" />
+        <field name="perm_read" eval="0" />
+        <field name="perm_write" eval="1" />
+        <field name="perm_create" eval="1" />
+        <field name="perm_unlink" eval="1" />
+    </record>
+    <record id="rule_signer_own" model="ir.rule">
+        <field name="name">Sign request signer: change on your own request</field>
+        <field name="model_id" ref="sign_oca.model_sign_oca_request_signer" />
+        <field name="domain_force">[('request_id.user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('sign_oca.sign_oca_group_user'))]" />
+        <field name="perm_read" eval="0" />
+        <field name="perm_write" eval="1" />
+        <field name="perm_create" eval="1" />
+        <field name="perm_unlink" eval="1" />
+    </record>
+    <record id="rule_signer_all" model="ir.rule">
+        <field name="name">Sign request signer: change on all requests</field>
+        <field name="model_id" ref="sign_oca.model_sign_oca_request_signer" />
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('sign_oca.sign_oca_group_manager'))]" />
+        <field name="perm_read" eval="0" />
+        <field name="perm_write" eval="1" />
+        <field name="perm_create" eval="1" />
+        <field name="perm_unlink" eval="1" />
+    </record>
+    <!-- The log is as open as its request. -->
+    <record id="rule_log_read" model="ir.rule">
+        <field name="name">Sign log: of a request you see</field>
+        <field name="model_id" ref="sign_oca.model_sign_oca_request_log" />
+        <field name="domain_force">['|', '|', ('request_id.user_id', '=', user.id), ('request_id.message_partner_ids', 'in', user.partner_id.ids), '&amp;', ('request_id.state', '!=', '1_draft'), ('request_id.signer_ids.partner_id', '=', user.partner_id.id)]</field>
+        <field name="groups" eval="[(4, ref('sign_oca.sign_oca_group_user'))]" />
+        <field name="perm_read" eval="1" />
+        <field name="perm_write" eval="0" />
+        <field name="perm_create" eval="0" />
+        <field name="perm_unlink" eval="0" />
+    </record>
+    <record id="rule_log_all" model="ir.rule">
+        <field name="name">Sign log: all</field>
+        <field name="model_id" ref="sign_oca.model_sign_oca_request_log" />
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('sign_oca.sign_oca_group_manager'))]" />
+        <field name="perm_read" eval="1" />
+        <field name="perm_write" eval="0" />
+        <field name="perm_create" eval="0" />
+        <field name="perm_unlink" eval="0" />
+    </record>
+    <record id="rule_log_company" model="ir.rule">
+        <field name="name">Sign log: company</field>
+        <field name="model_id" ref="sign_oca.model_sign_oca_request_log" />
+        <field name="domain_force">[('request_id.company_id', 'in', company_ids)]</field>
+    </record>
 </odoo>

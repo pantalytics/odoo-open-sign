@@ -27,30 +27,51 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
   Also a Send reminder button.
 - **A plain signer page.** It names the document, who asked and who is
   signing. After signing, the same link downloads the signed PDF.
+- **Refuse.** A signer who does not agree says so on that page, with a
+  reason. The request closes for everyone and the sender gets a mail.
 - **Signed PDF with audit trail on the record.** As an attachment and in
-  the chatter, and mailed to every signer.
-
+  the chatter, and mailed to every signer and to the sender.
 - **Send a document without a record.** Sign > Send a document: a PDF, the
   signers, and either the standard place for the fields or your own.
 - **Templates by the people who use them.** A Sign user makes templates and
   places the fields; only the responsible (or a Sign manager) changes one. A
   template can be for some people or groups only, and carries tags, a message
   and for how many days a request made from it is valid.
-- **Valid until.** After that day nobody can sign, and the request is
-  cancelled with a line in its log.
-- **Who gets the PDF.** The signers of a request, and users who may read it.
+- **Valid until.** After that day nobody can sign, the request is
+  cancelled with a line in its log, and the sender gets a mail.
+
+## Who can do what
+
+| Who | Sees | Changes |
+|---|---|---|
+| The signer, by the link in the mail | That document, while it can be signed and once it is signed | Signs or refuses, once |
+| An internal user without Sign rights | Requests they have to sign | Nothing |
+| Sign user | Requests they sent, follow or have to sign | Requests they sent |
+| Sign user, all documents | Every request of their companies | Every request of their companies |
+| Sign administrator | The same | The same, and roles, fields and tags |
+
+- **The link is the only way to sign.** It works with its own token, whoever
+  is logged in. Only the mail to the signer has it: users, the sender and
+  administrators do not read it in Odoo. A signer who works in this Odoo
+  opens it from their inbox. (A system administrator can read the mail queue.)
+- **A sent request is fixed.** Its document, fields, signers and status
+  change by signing, refusing or cancelling only, not by editing a record or
+  its attachment. The log is added to and never changed, by administrators
+  either. Someone with access to the database or the server can change
+  anything; the hashes below are how that shows.
+- **The file on the record is a copy.** The signed PDF with its audit trail
+  is kept with the request too, and that is the one the link downloads.
 
 ## Not there yet
 
-- A signer cannot refuse from the signing page; the sender cancels.
 - Signers are asked all at once, not one after the other.
 - No proof of identity by SMS or itsme.
 - No fields to choose from a list, no radio buttons, no stamp.
 - No public link that anyone can sign.
 - One PDF per template and per request.
 - No sending to many people at once.
-- Colleagues in the same company contact as a follower see that request too
-  (`sign_oca`'s own rule).
+- Texts are in English only. What a signer types is printed in Latin, Greek and
+  Cyrillic letters; not yet in Arabic, Hebrew, Chinese or Japanese.
 
 ## Built on OCA `sign_oca`, and what we add
 
@@ -69,6 +90,7 @@ repository depends on it and adds:
 | Audit trail | A QWeb certificate report (needs wkhtmltopdf) | A page appended to the signed PDF, drawn with reportlab |
 | What the browser can change | The whole field, position included | Only the value; position, page and required stay as sent |
 | User agent in the log | No | Yes |
+| Refuse to sign | No | Yes, with a reason |
 
 ## Legal: what kind of signature this is
 
@@ -87,18 +109,25 @@ The audit trail page records:
   sender and the company;
 - when the request was created and when the last signature completed it;
 - the SHA-256 of the document as sent (with the signature page) and of the
-  signed document (all pages before the audit trail);
-- per signer: name, email address, signing time (UTC), IP address and
-  browser user agent;
+  signed document before this page was added. Both are of files Odoo keeps;
+- per signer: name, the email address the link went to, signing time (UTC),
+  IP address and browser user agent;
 - every event in order: created, sent, viewed, reminders, signed,
-  completed, each with time, person and IP.
+  completed, each with time, person and IP. When a link is used in a browser
+  where someone else is logged in to Odoo, it names that user.
+
+It proves that someone who had the link mailed to that address signed at that
+time, from that IP address. It does not prove who was at the keyboard. The IP
+address is the one Odoo sees: behind a proxy, turn on `proxy_mode`.
 
 `sign_oca` also keeps its own hash chain over the signatures
 (`inalterable_hash`) so a later change to a signed request shows as altered.
 
 The audit trail is not cryptographically sealed into the PDF (no PAdES
-signature on the file). Integrity rests on the hashes above, stored in Odoo
-and printed on the page.
+signature on the file). Integrity rests on the hashes above, printed on the
+page and stored in Odoo, next to the SHA-256 of the signed copy that went out
+(`Signed copy SHA-256` on the request): a copy that was changed has another
+one.
 
 ## Layout
 
@@ -130,3 +159,5 @@ Odoo 19 on Python 3.13 wants `pypdf==5.4.0` and no `PyPDF2` (see Odoo's
 `requirements.txt`). With `PyPDF2` 3.x installed, `odoo.tools.pdf` picks it
 and fails on `getNumPages`; with `pypdf` 7, sign_oca's page merge fails. The
 Docker run uses the official image and has neither problem.
+
+Written by Rutger's AI agent (Pantalytics), not reviewed by a human.

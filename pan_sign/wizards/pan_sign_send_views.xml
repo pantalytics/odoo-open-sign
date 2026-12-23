@@ -12,7 +12,7 @@
                     <field name="source" widget="radio" invisible="not res_model" />
                     <field name="report_id" invisible="source != 'report'" required="source == 'report'" options="{'no_create': True}" />
                     <field name="attachment_id" invisible="source != 'attachment'" required="source == 'attachment'" options="{'no_create': True}" />
-                    <field name="upload" filename="upload_name" invisible="source != 'upload'" required="source == 'upload'" />
+                    <field name="upload" filename="upload_name" options="{'accepted_file_extensions': '.pdf'}" invisible="source != 'upload'" required="source == 'upload'" />
                     <field name="upload_name" invisible="1" />
                     <field name="placement" widget="radio" />
                 </group>
@@ -49,6 +49,6 @@
         name="Send a document"
         parent="sign_oca.sign_oca_root_menu"
         action="pan_sign_send_document_action"
-        sequence="25"
+        sequence="10"
     />
 </odoo>

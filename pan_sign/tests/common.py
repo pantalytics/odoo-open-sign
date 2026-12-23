@@ -1,4 +1,5 @@
 import base64
+import json
 from io import BytesIO
 
 from PIL import Image
@@ -71,3 +72,38 @@ class PanSignCase:
             order="id desc",
             limit=1,
         )
+
+
+class SignerCase(PanSignCase):
+    """What the browser of a signer does, over HTTP."""
+
+    def rpc(self, url, **params):
+        response = self.url_open(
+            url,
+            data=json.dumps({"jsonrpc": "2.0", "method": "call", "params": params}),
+            headers={
+                "Content-Type": "application/json",
+                "User-Agent": "PanSignTest/1.0",
+            },
+        )
+        response.raise_for_status()
+        payload = response.json()
+        self.assertNotIn("error", payload, payload.get("error"))
+        return payload["result"]
+
+    def sign(self, signer, overrides=None):
+        """Do what the signer's browser does: read the fields, fill them, send them."""
+        base = f"{signer.id}/{signer.access_token}"
+        info = self.rpc(f"/sign_oca/info/{base}")
+        items = {}
+        for key, item in info["items"].items():
+            item = dict(item)
+            if item["role_id"] == info["role_id"]:
+                kind = item["field_type"]
+                item["value"] = (
+                    signature_png() if kind == "signature" else "typed by the browser"
+                )
+                item.update((overrides or {}).get(kind, {}))
+            items[key] = item
+        self.rpc(f"/sign_oca/sign/{base}", items=items)
+        return info

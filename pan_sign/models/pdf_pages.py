@@ -11,9 +11,13 @@ from io import BytesIO
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 from reportlab.platypus import Paragraph, Table, TableStyle
 
+from odoo.exceptions import UserError
+from odoo.tools.misc import file_path
 from odoo.tools.pdf import PdfReader
 
 # Where each signer's block sits on the signature page, in percent of the page.
@@ -26,8 +30,33 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def font():
+    """Noto Sans, which Odoo ships: Helvetica has no Polish, Turkish or Greek."""
+    name = "PanSignNoto"
+    if name not in pdfmetrics.getRegisteredFontNames():
+        path = file_path("web/static/fonts/sign/NotoSans-Reg.ttf")
+        pdfmetrics.registerFont(TTFont(name, path))
+    return name
+
+
 def page_count(pdf_bytes):
     return len(PdfReader(BytesIO(pdf_bytes)).pages)
+
+
+def checked_page_count(env, pdf_bytes):
+    """The pages of a PDF that can be signed, or an error the sender can act on."""
+    if pdf_bytes[:1024].find(b"%PDF-") < 0:
+        raise UserError(env._("This file is not a PDF."))
+    try:
+        reader = PdfReader(BytesIO(pdf_bytes))
+        pages = 0 if reader.is_encrypted else len(reader.pages)
+    except Exception:
+        pages = 0
+    if not pages:
+        raise UserError(
+            env._("This PDF is damaged or has a password. Save it again without one.")
+        )
+    return pages
 
 
 def page_layout(index):
@@ -66,9 +95,9 @@ def signature_page(title, signers, labels):
     buf = BytesIO()
     can = canvas.Canvas(buf, pagesize=A4)
     can.setTitle(title)
-    can.setFont("Helvetica-Bold", 16)
+    can.setFont(font(), 16)
     can.drawString(20 * mm, height - 25 * mm, labels["heading"])
-    can.setFont("Helvetica", 10)
+    can.setFont(font(), 10)
     can.drawString(20 * mm, height - 33 * mm, title[:110])
     can.setFillGray(0.4)
     can.drawString(20 * mm, height - 40 * mm, labels["intro"][:120])
@@ -76,9 +105,9 @@ def signature_page(title, signers, labels):
     for index, name in enumerate(signers):
         layout = page_layout(index)
         top_pt = height * (1 - (PAGE_BLOCK_TOP + index * PAGE_BLOCK_HEIGHT) / 100)
-        can.setFont("Helvetica-Bold", 11)
+        can.setFont(font(), 11)
         can.drawString(width * 0.10, top_pt - 4, name[:60])
-        can.setFont("Helvetica", 8)
+        can.setFont(font(), 8)
         can.setFillGray(0.4)
         for key in ("signature", "name", "date"):
             box = layout[key]
@@ -104,8 +133,8 @@ def audit_trail_page(heading, facts, signers, events, labels):
     width, height = A4
     margin = 15 * mm
     usable = width - 2 * margin
-    small = ParagraphStyle("pan_small", fontName="Helvetica", fontSize=7, leading=9)
-    bold = ParagraphStyle("pan_bold", parent=small, fontName="Helvetica-Bold")
+    small = ParagraphStyle("pan_small", fontName=font(), fontSize=7, leading=9)
+    bold = ParagraphStyle("pan_bold", parent=small, fontName=font())
 
     def para(text, style=small):
         text = str(text or "")
@@ -132,7 +161,7 @@ def audit_trail_page(heading, facts, signers, events, labels):
         flowable.drawOn(can, margin, y - h)
         return y - h - 6 * mm
 
-    can.setFont("Helvetica-Bold", 15)
+    can.setFont(font(), 15)
     can.drawString(margin, y - 12, heading)
     y -= 22
     fact_table = Table(
@@ -162,7 +191,7 @@ def audit_trail_page(heading, facts, signers, events, labels):
         )
         event_table.setStyle(style)
         y = draw(event_table, y)
-    can.setFont("Helvetica", 7)
+    can.setFont(font(), 7)
     can.setFillGray(0.4)
     can.drawString(margin, margin / 2, labels["footer"][:160])
     can.showPage()
