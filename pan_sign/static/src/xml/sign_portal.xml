@@ -14,6 +14,9 @@
                             t-esc="info.pan_sign.company"
                         />. You sign as <t t-esc="info.pan_sign.signer" />.
                     </div>
+                    <div t-if="info.pan_sign.type_yourself" class="small o_pan_sign_letters">
+                        The document cannot print the letters of your name. Type it in Latin, Greek or Cyrillic letters.
+                    </div>
                 </t>
                 <t t-else="">Please review and act on this document</t>
             </div>

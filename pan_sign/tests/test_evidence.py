@@ -1,9 +1,11 @@
 import base64
 import json
+import re
 from io import BytesIO
 
 from PIL import Image
 
+from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import HttpCase, TransactionCase, tagged
 from odoo.tools import mute_logger
@@ -64,6 +66,77 @@ class TestEvidence(RightsCase, TransactionCase):
         value = "data:image/png;base64," + base64.b64encode(clear.getvalue()).decode()
         with self.assertRaises(UserError):
             self.signer.action_sign(self.values(signature=value))
+
+    def kept_image(self):
+        value = next(
+            i["value"]
+            for i in self.request.signatory_data.values()
+            if i["field_type"] == "signature" and i["role_id"] == self.signer.role_id.id
+        )
+        return Image.open(BytesIO(base64.b64decode(value.partition(",")[2])))
+
+    def photo(self, size, **options):
+        """What a phone makes of a signature on paper: noise, and a line at the left."""
+        image = Image.effect_noise(size, 14).point(lambda v: min(255, v + 60))
+        image = image.convert("RGB")
+        image.paste((20, 20, 60), (0, 0, size[0] // 4, size[1]))
+        buf = BytesIO()
+        image.save(buf, format="JPEG", quality=70, **options)
+        return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+    def test_a_photo_is_kept_at_the_size_of_a_field(self):
+        turned = Image.Exif()
+        turned[0x0112] = 6  # the phone was held upright: turn it to the right
+        photo = self.photo((4000, 3000), exif=turned)
+        self.signer.action_sign(self.values(signature=photo))
+        image = self.kept_image()
+        self.assertEqual(image.size, (450, 600))
+        # What was at the left is on top now.
+        self.assertLess(sum(image.getpixel((225, 20))[:3]), 200)
+        self.assertGreater(sum(image.getpixel((20, 580))[:3]), 300)
+        self.assertLess(len(json.dumps(self.request.signatory_data)), 1_500_000)
+
+    def test_an_image_too_large_to_unpack(self):
+        """A small file can hold a very large image. It is refused before it is read."""
+        for size in ((5000, 4001), (20000, 10000)):
+            buf = BytesIO()
+            Image.new("1", size).save(buf, format="PNG")
+            self.assertLess(len(buf.getvalue()), 100_000)
+            value = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+            with (
+                self.subTest(size),
+                self.assertRaisesRegex(UserError, "too large.*20 megapixels"),
+            ):
+                self.signer.action_sign(self.values(signature=value))
+        self.assertFalse(self.signer.signed_on)
+
+    def test_letters_that_cannot_be_printed_do_not_sign(self):
+        for text, named in (
+            ("Wang 王伟", "王 伟"),
+            ("مرحبا 123", "م ر"),
+            ("OK 👍", "👍"),
+            ("pay \u202e000,1\u202c eur", "U+202E"),
+        ):
+            with (
+                self.subTest(text),
+                self.assertRaisesRegex(
+                    UserError, "cannot be printed.*" + re.escape(named)
+                ),
+            ):
+                self.signer.action_sign(self.values(text=text))
+            self.assertFalse(self.signer.signed_on)
+        # An accent typed as a mark of its own, and marks nobody sees, are no reason.
+        typed = "Zoe\u0308 Łuçğő ẞ € 5–10 “Ω” Жук\u200b\ufe0f"
+        self.signer.action_sign(self.values(text=typed))
+        self.assertIn("Zoë Łuçğő ẞ € 5–10 “Ω” Жук", self.page_text())
+
+    def test_a_date_that_cannot_be_printed_is_in_digits(self):
+        self.env["res.lang"]._activate_lang("zh_CN")
+        self.env["res.lang"]._lang_get("zh_CN").date_format = "%Y年%m月%d日"
+        self.signer.partner_id.lang = "zh_CN"
+        today = fields.Date.to_string(fields.Date.context_today(self.signer))
+        self.signer.action_sign(self.values())
+        self.assertIn(today, self.page_text())
 
     def test_a_value_that_is_not_drawn_does_not_sign(self):
         self.patch(

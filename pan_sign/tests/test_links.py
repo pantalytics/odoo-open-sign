@@ -1,5 +1,6 @@
 import base64
 import email
+import time
 from email.message import EmailMessage
 from email.policy import SMTP
 from io import BytesIO
@@ -9,6 +10,7 @@ from odoo.tests import TransactionCase, new_test_user, tagged
 from odoo.tools.pdf import PdfReader
 
 from ..hooks import post_init_hook
+from ..models import signing_links
 from .common import PanSignCase
 
 
@@ -109,6 +111,79 @@ class TestLinks(PanSignCase, TransactionCase):
                 digits = "".join(c for c in message.body.lower() if c.isalnum())
                 self.assertNotIn(self.token[-12:], digits)
 
+    def test_a_file_made_to_be_slow(self):
+        """The time grows with the size only. These take a fraction of a second each;
+        without a maximum on the repeats the first one takes more than half a minute."""
+        tag, wide = "<aaaaaaaa>", "<" + "x" * 290 + "aaaaaaaa>"
+        for name, piece in {
+            "tags": tag,
+            "tags and hyphens": tag * 30 + "-" + tag * 30 + "aaaa",
+            "wide tags": wide * 20 + "-" + wide * 20 + "aaaa",
+            "open tags": "aaaaaaaa<" + "x" * 299,
+            "spaces": "aaaaaaaa" + " " * 5000,
+            "coded hyphens": "aaaaaaaa%" + "25" * 5000,
+            "one word": "a",
+        }.items():
+            with self.subTest(name):
+                text = (piece * (200_000 // len(piece) + 1))[:200_000]
+                start = time.monotonic()
+                signing_links.clean_file(self.env, "a.txt", text)
+                self.assertLess(time.monotonic() - start, 10)
+
+    def test_a_link_in_a_very_large_file(self):
+        """Above the maximum a link is still found, in all its spellings, as long as it
+        is not broken off over lines."""
+        filler = "a line of a log\n" * (signing_links.MAX_BROKEN // 16 + 1)
+        broken = self.url.replace(
+            self.token, self.token[:24] + "\n> " + self.token[24:]
+        )
+        for text in (
+            self.url,
+            quote(self.url, safe=""),
+            self.token.replace("-", "-2D"),
+        ):
+            clean = signing_links.without_links(self.env, filler + text)
+            self.assertNotIn(self.token[-12:], clean)
+        self.assertNotIn(
+            self.token[-12:], signing_links.without_links(self.env, broken)
+        )
+        self.assertIn(
+            self.token[-12:], signing_links.without_links(self.env, filler + broken)
+        )
+
+    def test_mails_in_mails(self):
+        """A mail attached to a mail is opened, a few deep: each one is read again."""
+        mail = self.reply(f"see {self.url}", f"<p>{self.url}</p>")
+        for number in range(signing_links.MAX_NESTED - 1):
+            outer = EmailMessage(policy=SMTP)
+            outer.set_content(f"level {number}")
+            outer.add_attachment(
+                mail.as_bytes(),
+                maintype="application",
+                subtype="octet-stream",
+                filename="mail.eml",
+            )
+            mail = outer
+        content = signing_links.clean_file(self.env, "mail.eml", mail.as_bytes())
+        for _number in range(signing_links.MAX_NESTED - 1):
+            content = list(email.message_from_bytes(content).walk())[-1].get_payload(
+                decode=True
+            )
+        parts = [
+            p.get_payload(decode=True) or b""
+            for p in email.message_from_bytes(content).walk()
+        ]
+        self.assertIn(b"see ", b"".join(parts))
+        self.assertNotIn(self.token.encode(), b"".join(parts))
+
+    def test_a_mail_with_too_many_parts_in_one_another(self):
+        parts = "".join(
+            f"Content-Type: multipart/mixed; boundary={n}\n\n--{n}\n"
+            for n in range(10000, 11500)
+        )
+        clean = signing_links.clean_file(self.env, "a.eml", f"{self.url}\n{parts}")
+        self.assertNotIn(self.token.encode(), clean)
+
     def test_other_ways_into_a_chatter(self):
         note = self.record.message_post(body=f"see {self.url}")
         self.assertNotIn(self.token, note.body)
@@ -177,3 +252,7 @@ class TestLinks(PanSignCase, TransactionCase):
         self.env["sign.oca.request"]._cron_pan_sign_reminders()
         self.assertEqual(self.env["mail.mail"].search_count([]), mails)
         self.assertEqual(base64.b64decode(self.request.data)[:5], b"%PDF-")
+        # Nobody wrote down which address the link went to, so a reminder has a new one.
+        self.signer.pan_email = False
+        self.request.action_pan_remind()
+        self.assertNotEqual(self.signer.access_token, self.token)

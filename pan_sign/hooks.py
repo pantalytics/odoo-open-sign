@@ -9,7 +9,26 @@ def post_init_hook(env):
     env.cr.execute(
         "UPDATE sign_oca_request SET pan_reminder_days = 0 WHERE state != '1_draft'"
     )
+    decide_where_to_post(env)
     clean_messages(env)
+
+
+def decide_where_to_post(env):
+    """For what was sent before a request kept this: while it is open the rights of its
+    sender count, and what is closed is as it was."""
+    env.cr.execute(
+        "UPDATE sign_oca_request SET pan_posts_on_record = (state != '0_sent') "
+        "WHERE state != '1_draft' AND record_ref IS NOT NULL "
+        "RETURNING id, state, split_part(record_ref, ',', 1)"
+    )
+    is_open = [
+        r for r, state, model in env.cr.fetchall() if state == "0_sent" and model in env
+    ]
+    env.invalidate_all()
+    for request in env["sign.oca.request"].browse(is_open):
+        record = request._pan_source_record()
+        if record and request._pan_may_post(record.with_user(request.user_id)):
+            request.pan_posts_on_record = True
 
 
 def clean_messages(env):

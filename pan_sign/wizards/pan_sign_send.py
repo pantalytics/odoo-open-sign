@@ -205,9 +205,14 @@ class PanSignSend(models.TransientModel):
                 "name": self.env._("Name"),
                 "date": self.env._("Date"),
             }
-            page = pdf_pages.signature_page(
-                self.name, signers.mapped("partner_id.name"), labels
-            )
+            # A name the font cannot print is on the page as the address it is sent to.
+            names = [
+                s.email
+                if pdf_pages.unprintable(s.partner_id.name)
+                else s.partner_id.name
+                for s in signers
+            ]
+            page = pdf_pages.signature_page(self.name, names, labels)
             pdf = merge_pdf([pdf, page])
         roles = self._roles(len(signers))
         request = self.env["sign.oca.request"].create(
@@ -233,7 +238,8 @@ class PanSignSend(models.TransientModel):
         if self.placement == "manual":
             return request.get_formview_action()
         request.action_send(message=self.message or "")
-        if not record:
+        if not request.pan_posts_on_record:
+            # Nothing shows on the record itself: open what was sent.
             return request.get_formview_action()
         return {
             "type": "ir.actions.client",

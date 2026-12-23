@@ -41,6 +41,10 @@
             </xpath>
             <xpath expr="//sheet" position="before">
                 <field name="pan_can_edit" invisible="1" />
+                <field name="pan_posts_on_record" invisible="1" />
+                <div class="alert alert-info mb-0" role="status" invisible="pan_posts_on_record or not record_ref or state not in ('0_sent', '2_signed')">
+                    Whoever sent this may not post on the record. The messages and the signed document are here.
+                </div>
                 <div class="alert alert-warning mb-0" role="status" invisible="not pan_refusal">
                     Refused by <field name="pan_refusal" class="d-inline" />
                 </div>

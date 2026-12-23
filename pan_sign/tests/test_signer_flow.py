@@ -140,6 +140,38 @@ class TestSignerFlow(SignerCase, HttpCase):
         signer.invalidate_recordset()
         self.assertTrue(signer.signed_on)
 
+    def test_a_signer_whose_name_cannot_be_printed(self):
+        """Told on the page and in our own pages; signing goes on with a typed name."""
+        self.signer_a.name = "王伟"
+        request = self.send(self.signer_a)
+        signer = request.signer_ids
+        self.env.flush_all()
+        page = PdfReader(BytesIO(base64.b64decode(request.data))).pages[-1]
+        self.assertIn("ann@example.com", page.extract_text())
+        info = self.sign(signer, overrides={"text": {"value": "Wang Wei"}})
+        self.assertEqual(info["pan_sign"]["unprintable"], ["name"])
+        self.assertEqual(info["pan_sign"]["signer"], "王伟")
+        request.invalidate_recordset()
+        self.assertEqual(request.state, "2_signed")
+        audit = PdfReader(BytesIO(request.pan_signed_attachment_id.raw)).pages[-1]
+        text = "".join(audit.extract_text().split())
+        self.assertIn("[U+738B][U+4F1F]", text)
+
+    def test_a_link_that_was_replaced_while_the_page_was_open(self):
+        request = self.send(self.signer_a)
+        signer = request.signer_ids
+        old = signer.access_token
+        self.signer_a.email = "new@example.com"
+        request.action_pan_remind()
+        self.env.flush_all()
+        with (
+            mute_logger("odoo.http"),
+            self.assertRaisesRegex(AssertionError, "This link does not work any more"),
+        ):
+            self.rpc(f"/sign_oca/sign/{signer.id}/{old}", items={})
+        signer.invalidate_recordset()
+        self.assertFalse(signer.signed_on)
+
     def test_the_sender_hears_that_it_is_signed(self):
         request = self.send(self.signer_a)
         self.env.flush_all()

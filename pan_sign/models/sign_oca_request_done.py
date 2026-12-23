@@ -111,7 +111,7 @@ class SignOcaRequest(models.Model):
                 "pan_file_hash": pdf_pages.sha256(final_pdf),
             }
         )
-        model, res_id = self._pan_mail_target()
+        thread = self._pan_thread()
         attachment = (
             self.env["ir.attachment"]
             .sudo()
@@ -120,8 +120,8 @@ class SignOcaRequest(models.Model):
                     "name": self._pan_signed_name(),
                     "raw": final_pdf,
                     "mimetype": "application/pdf",
-                    "res_model": model,
-                    "res_id": res_id,
+                    "res_model": thread._name,
+                    "res_id": thread.id,
                 }
             )
         )

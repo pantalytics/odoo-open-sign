@@ -7,4 +7,5 @@ from . import (
     test_signer_flow,
     test_templates,
     test_upgrade,
+    test_where,
 )

@@ -1,7 +1,7 @@
 {
     "name": "Sign Pro",
     "summary": "Send documents for signature and keep the signed PDF with its log on the record",
-    "version": "19.0.1.3.0",
+    "version": "19.0.1.4.0",
     "category": "Productivity",
     "author": "Pantalytics",
     "website": "https://pantalytics.com",

@@ -6,13 +6,16 @@ patch(SignOcaPdfPortal.prototype, {
     /** Fill in what is known: the signer reads it and only has to sign. */
     async willStart() {
         await super.willStart(...arguments);
+        const unprintable = (this.info.pan_sign && this.info.pan_sign.unprintable) || [];
         for (const item of Object.values(this.info.items)) {
-            if (
-                item.role_id === this.info.role_id &&
-                item.field_type === "text" &&
-                item.default_value &&
-                !item.value
-            ) {
+            if (item.role_id !== this.info.role_id || item.field_type !== "text") {
+                continue;
+            }
+            if (unprintable.includes(item.default_value)) {
+                // The document cannot print it: left empty for the signer to type.
+                item.default_value = false;
+                this.info.pan_sign.type_yourself = true;
+            } else if (item.default_value && !item.value) {
                 item.value = this.info.partner[item.default_value] || false;
             }
         }

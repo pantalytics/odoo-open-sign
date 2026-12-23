@@ -1,7 +1,7 @@
 from odoo import SUPERUSER_ID, http
 from odoo.addons.portal.controllers.portal import CustomerPortal
 from odoo.addons.sign_oca.controllers.main import PortalSign
-from odoo.exceptions import AccessError, MissingError
+from odoo.exceptions import AccessError, MissingError, UserError
 from odoo.http import request
 from odoo.tools import consteq
 
@@ -116,6 +116,23 @@ class PanPortalSign(PortalSign):
         if not signer._pan_is_open():
             raise request.not_found()
         return super().get_sign_oca_info_access(signer_id, access_token)
+
+    @http.route()
+    def get_sign_oca_sign_access(self, signer_id, access_token, items, **kwargs):
+        """The page was open while a reminder went out with a new link: say so."""
+        try:
+            self._document_check_access(
+                "sign.oca.request.signer", signer_id, access_token
+            )
+        except (AccessError, MissingError) as error:
+            raise UserError(
+                request.env._(
+                    "This link does not work any more, so nothing was signed. Open the link in the last mail you got about this document."
+                )
+            ) from error
+        return super().get_sign_oca_sign_access(
+            signer_id, access_token, items, **kwargs
+        )
 
     def get_sign_requests_domain(self, request):
         """Your own requests: whoever sees the list can sign what is in it."""

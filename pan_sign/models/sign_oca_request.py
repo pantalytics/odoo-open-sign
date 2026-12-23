@@ -23,6 +23,7 @@ STATUS_FIELDS = {
     "pan_last_sent",
     "pan_original_hash",
     "pan_original_pdf",
+    "pan_posts_on_record",
     "pan_reminder_count",
     "pan_signed_attachment_id",
     "pan_signed_hash",
@@ -53,6 +54,12 @@ class SignOcaRequest(models.Model):
         string="Sent with Sign Pro",
         default=True,
         help="Mails go out on the source record, the signed PDF with its audit trail comes back on it.",
+    )
+    pan_posts_on_record = fields.Boolean(
+        string="Posts on the record",
+        copy=False,
+        readonly=True,
+        help="Whether the sender may post on the record. If not, the messages and the signed PDF stay on this request.",
     )
     pan_message = fields.Html(string="Message", sanitize=True)
     pan_original_hash = fields.Char(
@@ -215,17 +222,30 @@ class SignOcaRequest(models.Model):
         record = self.sudo().record_ref
         return record.exists() if record else None
 
-    def _pan_mail_target(self):
-        """Mails are posted on the source record, so they thread there."""
-        record = self._pan_source_record()
-        return (record._name, record.id) if record else (self._name, self.id)
+    def _pan_may_post(self, record):
+        """Whether the user may post on the record, as the chatter itself decides it:
+        write access for most models, read access for some."""
+        access = record._mail_get_operation_for_mail_message_operation("create")
+        operation = access.get(record)
+        return bool(operation) and record.has_access(operation)
+
+    def _pan_thread(self):
+        """Where messages and the signed PDF go: the source record, so they thread
+        there, or this request when the sender may not post on that record.
+
+        Decided once, when it is sent, by the rights of whoever sends it. They are what
+        the sender could do at that moment; signing is done by somebody else, maybe
+        weeks later, and must not end elsewhere because the sender changed teams."""
+        self.ensure_one()
+        record = self._pan_source_record() if self.sudo().pan_posts_on_record else None
+        return record or self.sudo()
 
     # -- mails -------------------------------------------------------------
 
     def _pan_notify(self, signers, template_xmlid, attachment_ids=None):
         self.ensure_one()
         template = self.env.ref(template_xmlid, raise_if_not_found=False)
-        model, res_id = self._pan_mail_target()
+        thread = self._pan_thread()
         author = self.user_id.partner_id
         for signer in signers:
             signer.sudo()._portal_ensure_token()
@@ -235,8 +255,8 @@ class SignOcaRequest(models.Model):
                 .with_context(pan_sign_invitation=True)
                 .sudo()
                 .message_notify(
-                    model=model,
-                    res_id=res_id,
+                    model=thread._name,
+                    res_id=thread.id,
                     partner_ids=signer.partner_id.ids,
                     subject=subject,
                     body=body,
@@ -278,15 +298,15 @@ class SignOcaRequest(models.Model):
         self._pan_notify(signers, template_xmlid)
 
     def _pan_tell_sender(self, subject, text, detail=False, attachment_ids=None):
-        """Mail whoever sent the request, and leave a note on the record."""
+        """Mail whoever sent the request, and leave a note there."""
         self.ensure_one()
         body = Markup("<p>%s</p>") % text
         if detail:
             body += Markup("<p>%s</p>") % detail
-        model, res_id = self._pan_mail_target()
+        thread = self._pan_thread()
         self.env["mail.thread"].sudo().message_notify(
-            model=model,
-            res_id=res_id,
+            model=thread._name,
+            res_id=thread.id,
             partner_ids=self.user_id.partner_id.ids,
             subject=subject,
             body=body,
@@ -296,10 +316,8 @@ class SignOcaRequest(models.Model):
             email_layout_xmlid="mail.mail_notification_light",
             attachment_ids=attachment_ids or [],
         )
-        source = self._pan_source_record()
-        target = source if source is not None else self.sudo()
-        if hasattr(target, "message_post"):
-            target.message_post(
+        if hasattr(thread, "message_post"):
+            thread.message_post(
                 body=body,
                 attachment_ids=attachment_ids or [],
                 subtype_xmlid="mail.mt_note",
@@ -375,13 +393,15 @@ class SignOcaRequest(models.Model):
             if record.state != "1_draft":
                 continue
             source = record._pan_source_record()
-            if source is not None:
-                source.with_env(self.env).check_access("read")
+            if source:
+                source = source.with_env(self.env)
+                source.check_access("read")
             record.sudo()._pan_check_sendable()
             record._set_action_log("validate")
             vals = {
                 "state": "0_sent",
                 "pan_managed": True,
+                "pan_posts_on_record": bool(source) and record._pan_may_post(source),
                 "pan_last_sent": fields.Datetime.now(),
                 "pan_original_hash": pdf_pages.sha256(record._pan_document()),
                 "pan_original_pdf": base64.b64encode(record._pan_document()),
@@ -399,8 +419,9 @@ class SignOcaRequest(models.Model):
             record._pan_invite(
                 signers, "pan_sign.mail_template_sign_invite", "pan_sent"
             )
-            if source is not None and hasattr(source, "message_post"):
-                source.message_post(
+            thread = record._pan_thread()
+            if source and hasattr(thread, "message_post"):
+                thread.message_post(
                     body=self.env._(
                         "Sent %(document)s for signature to %(signers)s.",
                         document=record.name,

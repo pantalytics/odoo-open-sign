@@ -6,6 +6,7 @@ left origin, the way sign_oca stores them.
 """
 
 import hashlib
+import unicodedata
 from io import BytesIO
 
 from reportlab.lib.pagesizes import A4
@@ -39,6 +40,43 @@ def font():
         path = file_path("web/static/fonts/sign/NotoSans-Reg.ttf")
         pdfmetrics.registerFont(TTFont(name, path))
     return name
+
+
+# These turn the reading order around, so the page would say something else than the
+# signer saw. Other invisible marks change nothing on paper and are left out.
+TURNING = "\u202b\u202e\u2067"
+
+
+def plain(text):
+    """The text as it is printed: accents on their letter, no invisible marks."""
+    return "".join(
+        c
+        for c in unicodedata.normalize("NFC", str(text or ""))
+        if c in TURNING
+        or not (unicodedata.category(c) == "Cf" or "\ufe00" <= c <= "\ufe0f")
+    )
+
+
+def unprintable(text):
+    """The characters the font does not have: reportlab leaves them out silently."""
+    known = pdfmetrics.getFont(font()).face.charToGlyph
+    return [
+        c
+        for c in dict.fromkeys(plain(text))
+        if not c.isspace() and (c in TURNING or ord(c) not in known)
+    ]
+
+
+def code(char):
+    return f"U+{ord(char):04X}"
+
+
+def shown(text):
+    """For our own pages: a character the font does not have is there as its code."""
+    text = " ".join(plain(text).split())
+    for char in unprintable(text):
+        text = text.replace(char, f"[{code(char)}]")
+    return text
 
 
 def page_count(pdf_bytes):
@@ -104,7 +142,7 @@ def signature_page(title, signers, labels):
     can.setFont(font(), 16)
     can.drawString(20 * mm, height - 25 * mm, labels["heading"])
     can.setFont(font(), 10)
-    can.drawString(20 * mm, height - 33 * mm, title[:110])
+    can.drawString(20 * mm, height - 33 * mm, shown(title)[:110])
     can.setFillGray(0.4)
     can.drawString(20 * mm, height - 40 * mm, labels["intro"][:120])
     can.setFillGray(0)
@@ -112,7 +150,7 @@ def signature_page(title, signers, labels):
         layout = page_layout(index)
         top_pt = height * (1 - (PAGE_BLOCK_TOP + index * PAGE_BLOCK_HEIGHT) / 100)
         can.setFont(font(), 11)
-        can.drawString(width * 0.10, top_pt - 4, name[:60])
+        can.drawString(width * 0.10, top_pt - 4, shown(name)[:60])
         can.setFont(font(), 8)
         can.setFillGray(0.4)
         for key in ("signature", "name", "date"):
@@ -143,7 +181,7 @@ def audit_trail_page(heading, facts, signers, events, labels):
     bold = ParagraphStyle("pan_bold", parent=small, fontName=font())
 
     def para(text, style=small):
-        text = str(text or "")
+        text = shown(text)
         text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         return Paragraph(text, style)
 

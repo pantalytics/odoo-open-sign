@@ -32,6 +32,8 @@ IDENTITY_FIELDS = {"partner_id", "request_id", "role_id", "sequence_id"}
 MAX_TEXT = 1000
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
+# Larger than any field on paper needs: 300 dots per inch at 10 by 5 cm.
+IMAGE_SIZE = (1200, 600)
 FONT_SIZES = (10, 9, 8, 7, 6, 5)
 
 
@@ -127,14 +129,21 @@ class SignOcaRequestSigner(models.Model):
             "company": request.company_id.name,
             "requested_by": request.user_id.name,
             "signer": signer.partner_id.name,
+            # Not filled in on the page: the signer types these in letters it can print.
+            "unprintable": [
+                key
+                for key, value in info["partner"].items()
+                if isinstance(value, str) and pdf_pages.unprintable(value)
+            ],
             "refuse_url": f"/pan_sign/refuse/{signer.id}/{signer.access_token}",
         }
         return info
 
     def _pan_today(self):
-        return format_date(
-            self.env, fields.Date.context_today(self), lang_code=self.partner_id.lang
-        )
+        today = fields.Date.context_today(self)
+        text = format_date(self.env, today, lang_code=self.partner_id.lang)
+        # Dates in Chinese or Arabic, for one, have characters the font does not have.
+        return fields.Date.to_string(today) if pdf_pages.unprintable(text) else text
 
     def action_sign(self, items, access_token=False, latitude=False, longitude=False):
         signer = self._pan_as_signer()
@@ -207,22 +216,46 @@ class SignOcaRequestSigner(models.Model):
         if not value:
             return False
         if field_type == "text":
-            text = " ".join(str(value).split())
+            text = " ".join(pdf_pages.plain(value).split())
             if len(text) > MAX_TEXT:
                 raise self._pan_too_long(text)
+            if unknown := pdf_pages.unprintable(text):
+                names = [c if c.isprintable() else pdf_pages.code(c) for c in unknown]
+                raise UserError(
+                    self.env._(
+                        "These characters cannot be printed in the document: %(characters)s. Type the text in Latin, Greek or Cyrillic letters.",
+                        characters=" ".join(names[:20]),
+                    )
+                )
             return text or False
         return self._pan_clean_image(value)
 
     def _pan_clean_image(self, value):
-        """A new PNG of what was read here, so the page gets exactly that."""
+        """A new PNG of what was read here, so the page gets exactly that. The size of
+        a field, not of a photo: it is kept in the request and sent to every signer."""
+        too_large = UserError(
+            self.env._(
+                "This image is too large. Load one of at most %(bytes)s MB and %(pixels)s megapixels, or draw or type your signature.",
+                bytes=MAX_IMAGE_BYTES // 1024**2,
+                pixels=MAX_IMAGE_PIXELS // 10**6,
+            )
+        )
         try:
             data = base64.b64decode(str(value).rpartition(",")[2], validate=True)
             if len(data) > MAX_IMAGE_BYTES:
-                raise ValueError("too large")
+                raise too_large
+            # Opening reads the size only; the pixels are not unpacked yet.
             with Image.open(BytesIO(data), formats=("PNG", "JPEG")) as image:
                 if image.width * image.height > MAX_IMAGE_PIXELS:
-                    raise ValueError("too large")
+                    raise too_large
+                # A JPEG can be unpacked at a part of its size. It may be on its side.
+                image.draft(None, (max(IMAGE_SIZE), max(IMAGE_SIZE)))
                 drawn = ImageOps.exif_transpose(image).convert("RGBA")
+                drawn.thumbnail(IMAGE_SIZE)
+        except UserError:
+            raise
+        except Image.DecompressionBombError as error:
+            raise too_large from error
         except Exception as error:
             raise UserError(
                 self.env._(
@@ -234,6 +267,8 @@ class SignOcaRequestSigner(models.Model):
         if shades[1] - shades[0] < 16:
             raise UserError(self.env._("This signature is empty. Draw or type it."))
         png = BytesIO()
+        if drawn.getextrema()[3][0] == 255:
+            drawn = drawn.convert("RGB")
         drawn.save(png, format="PNG")
         return "data:image/png;base64," + base64.b64encode(png.getvalue()).decode()
 

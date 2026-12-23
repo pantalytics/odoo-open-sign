@@ -22,10 +22,14 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
   out as notifications on the source record (a `mail.template` each, which
   you can edit), so they thread there and carry its reply-to. A mail module
   that sends per record, such as Mail Pro, sends them from the record's
-  mailbox. The chatter gets a note that it was sent, without the link.
+  mailbox. The chatter gets a note that it was sent, without the link. A sender
+  who may read the record but not post on it can still send: the mails, the note
+  and the signed PDF then stay on the request. The rights at the moment of sending
+  count, also when they change before everyone has signed.
 - **Reminders.** Every 3 days by default, at most 3 times, set per request.
   Also a Send reminder button. When the signer's address changed since the
-  last mail, the reminder has a new link and the earlier one stops working.
+  last mail, the reminder has a new link and the earlier one stops working. A
+  signer who still had that page open is told so when they press Sign.
 - **A plain signer page.** It names the document, who asked and who is
   signing. After signing, the same link downloads the signed PDF.
 - **Refuse.** A signer who does not agree says so on that page, with a
@@ -56,7 +60,8 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
   administrators do not read it in Odoo. A signer who works in this Odoo
   opens it from their inbox. (A system administrator can read the mail queue.)
   When somebody answers the mail, the link is taken out of their answer before
-  Odoo keeps it, in the text and in attached mails and text files.
+  Odoo keeps it, in the text and in attached mails and text files. In a text of
+  more than a million characters, a link that is broken off over lines is not found.
 - **A sent request is fixed.** Its document, fields, signers and status
   change by signing, refusing or cancelling only, not by editing a record or
   its attachment, and a request that was ever sent cannot be deleted, also
@@ -65,7 +70,9 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
   the server can change anything; the hashes below are how that shows.
 - **A signer fills in values, nothing else.** Where a field sits, on which page
   and whether it is required stay as they were sent. Long text is printed
-  smaller to stay in its field; what does not fit is refused.
+  smaller to stay in its field; what does not fit is refused, and so are
+  characters the document cannot print. A photo of a signature is kept at 1200 by
+  600 pixels at most.
 - **What you are about to send is yours.** Nobody else reads or changes a send
   window that is still open, the uploaded PDF included.
 - **The file on the record is a copy.** The signed PDF with its audit trail
@@ -80,7 +87,10 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
 - One PDF per template and per request.
 - No sending to many people at once.
 - Texts are in English only. What a signer types is printed in Latin, Greek and
-  Cyrillic letters; not yet in Arabic, Hebrew, Chinese or Japanese.
+  Cyrillic letters; not yet in Arabic, Hebrew, Chinese or Japanese. A signer with a
+  name in those letters finds the name field empty and types it in letters that can be
+  printed. The signature page has their email address, and the audit trail has the
+  codes of the characters, such as `[U+738B]`.
 
 ## Built on OCA `sign_oca`, and what we add
 
@@ -142,8 +152,10 @@ one.
 ## Installing, upgrading, uninstalling
 
 - **On a database that already uses `sign_oca`.** Requests that were sent
-  before keep their links and get no reminders by themselves. Links in earlier
-  messages in the chatter are taken out.
+  before keep their links and get no reminders by themselves. The first reminder
+  you send has a new link, and the earlier one stops working: Odoo did not keep
+  which address that one went to. Links in earlier messages in the chatter are
+  taken out.
 - **Upgrading.** Roles, the Date field, mail templates, the cron and the menus
   are yours after the first install: an upgrade does not change what you
   changed and does not bring back what you deleted.
