@@ -65,6 +65,7 @@ class PanSignPortal(CustomerPortal):
         signer = request.env["sign.oca.request.signer"].sudo().browse(signer_id)
         if not signer.exists() or signer.partner_id != request.env.user.partner_id:
             raise request.not_found()
+        signer._portal_ensure_token()
         return request.redirect(signer.access_url)
 
     @http.route(
@@ -100,12 +101,10 @@ class PanPortalSign(PortalSign):
 
     @http.route()
     def get_sign_oca_content_access(self, signer_id, access_token):
-        """Cancelled, refused or expired: the document is not shown any more."""
+        """Cancelled, refused, expired or not their turn: the document is not shown."""
         signer = self._pan_signer(signer_id, access_token)
         sign_request = signer.request_id
-        if not signer._pan_is_open() and not (
-            signer.signed_on and sign_request.state != "3_cancel"
-        ):
+        if not signer._pan_may_read():
             raise request.not_found()
         name = f"{sign_request.name.removesuffix('.pdf')}.pdf"
         return _pdf_response(name, sign_request._pan_document(), download=False)
@@ -151,10 +150,9 @@ class PanPortalSign(PortalSign):
         sign_request = request.env["sign.oca.request"].browse(request_id).exists()
         if not sign_request:
             raise request.not_found()
-        signer = (
-            request.env.user.partner_id in sign_request.sudo().signer_ids.partner_id
-        )
-        shared = sign_request.sudo().state in ("0_sent", "2_signed")
-        if not (signer and shared) and not sign_request.has_access("read"):
+        partner = request.env.user.partner_id
+        own = sign_request.sudo().signer_ids.filtered(lambda s: s.partner_id == partner)
+        may_read = any(signer._pan_may_read() for signer in own)
+        if not may_read and not sign_request.has_access("read"):
             raise request.not_found()
         return _pdf_response(*sign_request.sudo()._pan_download())

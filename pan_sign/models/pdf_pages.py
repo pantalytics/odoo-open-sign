@@ -146,6 +146,28 @@ def sheets(pdf_bytes):
     return tuple(Sheet.of(page) for page in PdfReader(BytesIO(pdf_bytes)).pages)
 
 
+def digitally_signed(reader):
+    """Whether a signature field is filled in. Writing on the pages would undo it."""
+
+    def signed(node, kind, value, depth):
+        node = node.get_object()
+        if not isinstance(node, dict) or depth > 20:
+            return False
+        kind = node.get("/FT", kind)
+        value = node.get("/V", value)
+        if kind == "/Sig" and value is not None:
+            return isinstance(value.get_object(), dict)
+        kids = node.get("/Kids")
+        kids = kids.get_object() if kids is not None else []
+        return any(signed(kid, kind, value, depth + 1) for kid in kids)
+
+    form = reader.trailer["/Root"].get_object().get("/AcroForm")
+    fields = form.get_object().get("/Fields") if form is not None else None
+    if fields is None:
+        return False
+    return any(signed(field, None, None, 0) for field in fields.get_object())
+
+
 def checked_page_count(env, pdf_bytes):
     """The pages of a PDF that can be signed, or an error the sender can act on."""
     if pdf_bytes[:1024].find(b"%PDF-") < 0:
@@ -159,6 +181,8 @@ def checked_page_count(env, pdf_bytes):
         raise UserError(
             env._("This PDF is damaged or has a password. Save it again without one.")
         )
+    if digitally_signed(reader):
+        raise UserError(env._("This PDF already has a digital signature."))
     return pages
 
 

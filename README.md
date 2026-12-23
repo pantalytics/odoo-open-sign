@@ -46,8 +46,10 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
   template can be for some people or groups only, and carries tags, a message
   and for how many days a request made from it is valid.
 - **A quotation that changes.** When the lines, prices, customer or terms change after
-  sending, the quotation says so. Sending again cancels the earlier request, and so do
-  cancelling and deleting the quotation, so an old price is not signed.
+  sending, the quotation says so. Printing and sending it again cancels the earlier
+  request, and so do cancelling and deleting the quotation, so an old price is not
+  signed. Another document sent from the quotation leaves its request open. Once the
+  order is confirmed there are no more reminders; the request can still be signed.
 - **Valid until.** After that day nobody can sign, the request is
   cancelled with a line in its log, and the sender gets a mail.
 
@@ -86,6 +88,8 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
 
 ## Not there yet
 
+- A PDF that already has a digital signature is refused: writing on it would undo that
+  signature.
 - No proof of identity by SMS or itsme.
 - No fields to choose from a list, no radio buttons, no stamp.
 - No public link that anyone can sign.
@@ -151,7 +155,9 @@ address is the one Odoo sees: behind a proxy, turn on `proxy_mode`.
 
 The request compares its files with these hashes, and the signatures with the hash chain
 `sign_oca` keeps over them (`inalterable_hash`), each time it is opened. A file or a
-signature that was changed outside Odoo shows as a red line. Someone who changes the
+signature that was changed outside Odoo shows as a red line. Merging the contact of a
+signer does not. Requests sent before 19.0.1.3.0 have the hash of the document as it was
+sent, not the file. Someone who changes the
 file and its hash in the database is not noticed there; the mailed copy still shows it.
 
 The audit trail is not cryptographically sealed into the PDF (no PAdES

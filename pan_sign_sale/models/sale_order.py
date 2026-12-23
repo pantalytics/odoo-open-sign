@@ -19,13 +19,23 @@ class SaleOrder(models.Model):
     def _pan_sign_replaces_open(self):
         return True
 
+    def _pan_sign_reminds(self):
+        """The customer agreed already, in the portal or to whoever confirmed it."""
+        return self.state != "sale"
+
     def _pan_sign_digest(self):
         """What the customer agrees to: who, what, how much and until when."""
         self.ensure_one()
         order = self.sudo()
         says = [
             order.partner_id.id,
+            order.partner_invoice_id.id,
+            order.partner_shipping_id.id,
+            order.client_order_ref or "",
+            str(order.commitment_date or ""),
             order.currency_id.id,
+            order.currency_id.round(order.amount_untaxed),
+            order.currency_id.round(order.amount_total),
             order.payment_term_id.id,
             str(order.validity_date or ""),
             str(order.note or ""),
@@ -39,7 +49,9 @@ class SaleOrder(models.Model):
                     line.discount,
                     sorted(line.tax_ids.ids),
                 ]
+                # Invoicing a down payment adds lines that change nothing for the customer.
                 for line in order.order_line.sorted()
+                if not line.is_downpayment
             ],
         ]
         return pdf_pages.sha256(json.dumps(says).encode())

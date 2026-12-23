@@ -1,3 +1,5 @@
+import hashlib
+
 from .models.signing_links import without_links
 
 
@@ -11,6 +13,7 @@ def post_init_hook(env):
     )
     decide_where_to_post(env)
     clean_messages(env)
+    remember_what_was_kept(env)
     open_to_administrators(env)
 
 
@@ -57,3 +60,52 @@ def clean_messages(env):
                 "UPDATE mail_message SET body = %s WHERE id = %s", (clean, message_id)
             )
     env.invalidate_all()
+
+
+def remember_what_was_kept(env):
+    """For what was sent and signed before a request kept this: whether it has the
+    document as it was sent, and which contact signed."""
+    env.cr.execute(
+        "UPDATE sign_oca_request r SET pan_original_kept = true FROM ir_attachment a "
+        "WHERE a.res_model = 'sign.oca.request' AND a.res_id = r.id "
+        "AND a.res_field = 'pan_original_pdf' AND r.pan_original_kept IS NOT true"
+    )
+    env.cr.execute(
+        "UPDATE sign_oca_request_signer SET pan_signed_partner = partner_id "
+        "WHERE inalterable_hash IS NOT NULL AND coalesce(pan_signed_partner, 0) = 0 "
+        "RETURNING id"
+    )
+    ids = [row[0] for row in env.cr.fetchall()]
+    env.invalidate_all()
+    for signer in env["sign.oca.request.signer"].browse(ids):
+        if signer.altered_hash and (partner := _merged_contact(signer)):
+            signer.pan_signed_partner = partner
+        signer.invalidate_recordset()
+        signer.request_id.invalidate_recordset()
+
+
+def _merged_contact(signer):
+    """The contact that signed and was merged into another one since. Only its own
+    number, of a contact that is gone, gives the hash of the signature back."""
+    before = signer.search(
+        [
+            ("sequence_id", "=", signer.sequence_id.id),
+            ("secure_sequence_number", "=", signer.secure_sequence_number - 1),
+            ("secure_sequence_number", "!=", 0),
+        ],
+        limit=1,
+    )
+    mark = '"partner_id":"'
+    head, _mark, tail = signer._string_to_hash().rpartition(mark)
+    tail = tail.partition('"')[2]
+    start = hashlib.sha256(((before.inalterable_hash or "") + head + mark).encode())
+    signer.env.cr.execute(
+        "SELECT n FROM generate_series(1, (SELECT last_value FROM res_partner_id_seq)) n "
+        "WHERE NOT EXISTS (SELECT 1 FROM res_partner p WHERE p.id = n)"
+    )
+    for (number,) in signer.env.cr.fetchall():
+        attempt = start.copy()
+        attempt.update(f'{number}"{tail}'.encode())
+        if attempt.hexdigest() == signer.inalterable_hash:
+            return number
+    return False

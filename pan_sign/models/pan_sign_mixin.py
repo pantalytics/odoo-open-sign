@@ -55,6 +55,10 @@ class PanSignMixin(models.AbstractModel):
         """Whether sending again takes the place of a request that is still open."""
         return False
 
+    def _pan_sign_reminds(self):
+        """Whether signers of an open request about this record still get reminders."""
+        return True
+
     def _pan_sign_cancel_open(self, reason):
         """Nobody signs for a record that is cancelled or gone."""
         for record in self:
@@ -62,8 +66,7 @@ class PanSignMixin(models.AbstractModel):
             for request in requests.filtered(
                 lambda r: r.state in ("0_sent", "1_draft")
             ):
-                request.cancel()
-                request.message_post(body=reason, subtype_xmlid="mail.mt_note")
+                request._pan_cancel_for(record, reason)
 
     @api.ondelete(at_uninstall=False)
     def _unlink_pan_sign_cancel(self):

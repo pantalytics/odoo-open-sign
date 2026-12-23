@@ -88,7 +88,9 @@ script here, `✗` was not run, with the reason.
 |---|---|---|---|---|
 | S25 | Two signers | Press Sign at the same moment | Both are in the PDF | browser |
 | S26 | Two signers in order | First, then second | The second is asked after the first | browser |
-| O01 | Second in line | Uses the link too early | "It is not your turn yet", no document | http |
+| O01 | Second in line | Uses the link, or the portal with a login, too early | "It is not your turn yet", no document, no download | http |
+| O07 | Second in line | Has the page open from the portal when their turn comes | The same link goes on to work | http |
+| O08 | Sender, second in line | The note, and the invitation in the log | Names only who was asked; no IP or browser of the one before | http |
 | O02 | Second in line | Reminders | Go to whose turn it is only | unit |
 | O03 | Second in line | Contact archived by then | The first can sign; the sender is told | http |
 | O04 | Sender | Changes the order after sending | Refused | unit |
@@ -107,7 +109,7 @@ script here, `✗` was not run, with the reason.
 | R05 | Cron | 5000 open requests | Half a second when none is due, 4 seconds for 100 mails | by hand |
 | R06 | Cron | Past the last day | Cancelled, the sender is told | unit |
 | R07 | Sender in Auckland | Valid until today | Until the end of that day there | unit |
-| R08 | Cron | Killed half way | Goes on next time | ✗ not simulated; each request has its own savepoint, not its own commit |
+| R08 | Cron | Killed half way | All of that run is undone; the next run mails everybody once | unit |
 
 ## The document
 
@@ -120,7 +122,9 @@ script here, `✗` was not run, with the reason.
 | D02 | One byte of the document changed in the database | A red line on the request | unit |
 | D03 | The document, its fields or signers changed in Odoo | Refused, for administrators too | unit |
 | D04 | The log changed or deleted | Refused | unit |
-| D05 | A PDF with a digital signature in it | Signs; the earlier signature no longer verifies | ✗ not tried |
+| D05 | A PDF that already has a digital signature | Refused, says so. An empty signature field is fine | unit |
+| D06 | The contact of a signer merged into another one after signing | No red line; another signer or value put there by hand does show | unit |
+| D07 | A document as sent that was never kept, or was kept and is gone | No red line; a red line | unit |
 
 ## Templates
 
@@ -141,7 +145,12 @@ script here, `✗` was not run, with the reason.
 | Q02 | Sales | Deletes the quotation | The same | unit |
 | Q03 | A colleague | Sends it again | The first request is cancelled too | unit |
 | B08 | Customer | Signs | The signed PDF is in the chatter | browser |
-| Q04 | Customer | Signs, and also accepts in the portal | Two signatures; reminders stop | ✗ reminders go on until the request is signed or cancelled |
+| Q04 | Customer, sales | Accepts in the portal, or the order is confirmed by hand | Reminders stop, the request stays open and can be signed | unit |
+| Q05 | Customer | Switches an optional line on in the portal | The quotation says it changed; the request stays open | http |
+| Q06 | Customer | Declines in the portal | The request is cancelled, by the customer in the log | http |
+| Q07 | Sales | Changes the rate of a tax, an address, the reference or the delivery date | The quotation says it changed | unit |
+| Q08 | Sales | Sends another document from the quotation | The request for the quotation stays open | unit |
+| Q09 | Sales | Sends again and places the fields by hand | The first request is cancelled when the new one is sent | unit |
 
 ## Rights and running it
 
@@ -152,7 +161,7 @@ script here, `✗` was not run, with the reason.
 | G03 | Signer with a login | Sees a draft | Not shown | unit |
 | G04 | Anybody | Downloads by guessing a number | 404 | http |
 | G05 | Administrator | Deletes a request that was sent | Refused | unit |
-| U01 | Administrator | Upgrades from 19.0.1.4.1 with open, half signed and signed requests | All go on; links keep working | by hand |
+| U01 | Administrator | Upgrades from 19.0.1.0.0 and 19.0.1.4.1 with open, half signed and signed requests, and contacts merged before and after | All go on, links keep working, nothing shows as changed | by hand |
 | U02 | Administrator | Uninstalls and installs again | The log stays, sending works | by hand |
 | U03 | Administrator | Deleted or changed a mail template or role, then upgrades | Stays that way | unit |
 | U04 | admin and demo | Every menu of Sign and Sales, and one record in each | No error | by hand |

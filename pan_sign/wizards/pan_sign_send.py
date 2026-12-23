@@ -69,23 +69,10 @@ class PanSignSend(models.TransientModel):
             wizard.has_open = bool(wizard._open_requests())
 
     def _open_requests(self):
-        """What is still open about the record and this user may cancel: their own, or
-        everyone's when they may change a record that has one request at a time."""
         Request = self.env["sign.oca.request"]
         if not self.res_model or not self.res_id:
             return Request
-        domain = [
-            ("record_ref", "=", f"{self.res_model},{self.res_id}"),
-            ("state", "=", "0_sent"),
-        ]
-        record = self.env[self.res_model].browse(self.res_id)
-        if (
-            hasattr(record, "_pan_sign_replaces_open")
-            and record._pan_sign_replaces_open()
-            and record.has_access("write")
-        ):
-            return Request.sudo().search(domain)
-        return Request.search(domain)._filtered_access("write")
+        return Request._pan_open_prints(self.env[self.res_model].browse(self.res_id))
 
     @api.model
     def default_get(self, fields_list):
@@ -252,8 +239,6 @@ class PanSignSend(models.TransientModel):
         digest = False
         if self.source == "report" and hasattr(record, "_pan_sign_digest"):
             digest = record._pan_sign_digest()
-        if self.cancel_open:
-            self._open_requests().cancel()
         request = self.env["sign.oca.request"].create(
             {
                 "name": self.name,
@@ -281,10 +266,18 @@ class PanSignSend(models.TransientModel):
                 "pan_in_order": self.in_order,
             }
         )
-        request.sudo().pan_record_digest = digest
+        printed = self.source == "report"
+        request.sudo().write(
+            {
+                "pan_record_digest": digest,
+                "pan_printed": "yes" if printed else "no",
+                "pan_replaces_open": printed and self.cancel_open,
+            }
+        )
         if self.placement == "manual":
             return request.get_formview_action()
         request.action_send(message=self.message or "")
+        asked = request.sudo()._pan_unsigned()
         if not request.pan_posts_on_record:
             # Nothing shows on the record itself: open what was sent.
             return request.get_formview_action()
@@ -295,7 +288,7 @@ class PanSignSend(models.TransientModel):
                 "type": "success",
                 "message": self.env._(
                     "Sent for signature to %(names)s.",
-                    names=", ".join(signers.mapped("partner_id.display_name")),
+                    names=", ".join(asked.mapped("partner_id.display_name")),
                 ),
                 "next": {"type": "ir.actions.act_window_close"},
             },

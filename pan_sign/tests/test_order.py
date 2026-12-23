@@ -1,12 +1,14 @@
+import re
 from datetime import timedelta
+from unittest.mock import patch
 
 from freezegun import freeze_time
 
 from odoo import fields
 from odoo.exceptions import UserError
-from odoo.tests import HttpCase, TransactionCase, tagged
+from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 
-from .common import PanSignCase, SignerCase
+from .common import PanSignCase, SignerCase, sample_pdf, signature_png
 
 
 @tagged("post_install", "-at_install")
@@ -113,8 +115,22 @@ class TestOrder(PanSignCase, TransactionCase):
         first = self.send(self.signer_a)
         second = self.send(self.signer_a)
         self.assertEqual(first.state, "0_sent")
-        self.send(self.signer_a, cancel_open=True)
-        self.assertEqual((first | second).mapped("state"), ["3_cancel"] * 2)
+        report = self.env["ir.actions.report"].search([], limit=1)
+        printed = {"source": "report", "report_id": report.id, "cancel_open": True}
+        with patch.object(
+            type(self.env["pan.sign.send"]),
+            "_pan_render_report",
+            return_value=sample_pdf(),
+        ):
+            third = self.send(self.signer_a, **dict(printed, cancel_open=False))
+            fourth = self.send(self.signer_a, **dict(printed, cancel_open=False))
+            self.assertEqual(third.state, "0_sent")
+            # Another document about the same record does not take its place.
+            self.send(self.signer_a, cancel_open=True)
+            self.assertEqual(third.state, "0_sent")
+            self.send(self.signer_a, **printed)
+        self.assertEqual((third | fourth).mapped("state"), ["3_cancel"] * 2)
+        self.assertEqual((first | second).mapped("state"), ["0_sent"] * 2)
 
     def test_an_archived_contact_is_not_silently_skipped(self):
         """Odoo mails nobody who is archived, and says nothing."""
@@ -142,8 +158,13 @@ class TestOrderHttp(SignerCase, HttpCase):
         self.assertIn("not your turn yet", self.url_open(page).text)
         content = self.url_open(page.replace("/document/", "/content/"))
         self.assertEqual(content.status_code, 404)
-        with self.assertRaises(UserError):
-            second.action_sign({}, access_token=second.access_token)
+        values = {"signature": signature_png(), "text": "Bob"}
+        filled = {
+            key: dict(item, value=values.get(item["field_type"]))
+            for key, item in request.signatory_data.items()
+        }
+        with self.assertRaisesRegex(UserError, "not your turn yet"):
+            second.action_sign(filled, access_token=second.access_token)
         self.sign(first)
         self.assertEqual(request.state, "0_sent")
         self.assertEqual(second.pan_email, "bob@example.com")
@@ -188,3 +209,54 @@ class TestOrderHttp(SignerCase, HttpCase):
         self.assertNotIn("<b>Lease", self.url_open(page).text)
         signed = self.url_open(f"/pan_sign/signed/{signer.id}/{signer.access_token}")
         self.assertEqual(signed.content[:5], b"%PDF-")
+
+    def test_a_portal_user_before_and_after_their_turn(self):
+        new_test_user(
+            self.env, "sign_bob", "base.group_portal", partner_id=self.signer_b.id
+        )
+        request = self.send(self.signer_a | self.signer_b, in_order=True)
+        first, second = request.signer_ids.sorted("pan_sequence")
+        self.authenticate("sign_bob", "sign_bob")
+        download = f"/my/sign/{request.id}/download"
+        self.assertEqual(self.url_open(download).status_code, 404)
+        listed = self.url_open("/my/sign_requests").text
+        links = re.findall(rf"/sign_oca/document/{second.id}/([^\"?]+)", listed)
+        self.assertEqual(links, [second.access_token])
+        page = f"/sign_oca/document/{second.id}/{links[0]}"
+        self.assertIn("not your turn yet", self.url_open(page).text)
+        self.sign(first)
+        self.assertEqual(second.access_token, links[0], "the page they have open")
+        self.assertEqual(self.url_open(download).status_code, 200)
+        request.pan_valid_until = "2020-01-31"
+        self.assertEqual(self.url_open(download).status_code, 404)
+        request.pan_valid_until = False
+        self.sign(second)
+        self.assertEqual(self.url_open(download).status_code, 200)
+
+    def test_only_who_was_asked_is_named(self):
+        self.send(self.signer_a | self.signer_b, in_order=True)
+        note = self.env["mail.message"].search(
+            [
+                ("model", "=", "res.partner"),
+                ("res_id", "=", self.record.id),
+                ("body", "like", "for signature to"),
+            ],
+            limit=1,
+        )
+        self.assertIn("Ann Signer", note.body)
+        self.assertNotIn("Bob Signer", note.body)
+
+    def test_the_next_invitation_is_not_from_the_one_before(self):
+        request = self.send(self.signer_a | self.signer_b, in_order=True)
+        first, second = request.signer_ids.sorted("pan_sequence")
+        self.sign(first)
+        logs = self.env["sign.oca.request.log"].search(
+            [("request_id", "=", request.id)]
+        )
+        signed = logs.filtered(lambda log: log.action == "sign")
+        self.assertEqual(signed.ip, "127.0.0.1")
+        asked = logs.filtered(
+            lambda log: log.action == "pan_sent" and log.signer_id == second
+        )
+        self.assertEqual(asked.ip, "0.0.0.0")
+        self.assertFalse(asked.pan_user_agent)

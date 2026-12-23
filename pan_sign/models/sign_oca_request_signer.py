@@ -1,4 +1,5 @@
 import base64
+import json
 from io import BytesIO
 from xml.sax.saxutils import escape
 
@@ -24,6 +25,7 @@ EVIDENCE_FIELDS = {
     "pan_identified_by",
     "pan_refuse_reason",
     "pan_refused_on",
+    "pan_signed_partner",
     "secure_sequence_number",
     "signature_hash",
     "signed_on",
@@ -66,6 +68,11 @@ class SignOcaRequestSigner(models.Model):
         readonly=True,
         copy=False,
         help="What the signer showed next to the link, such as a code by SMS.",
+    )
+    pan_signed_partner = fields.Integer(
+        copy=False,
+        readonly=True,
+        help="The number of the contact at signing. Merging contacts changes the signer.",
     )
     pan_refused_on = fields.Datetime(string="Refused on", readonly=True, copy=False)
     pan_refuse_reason = fields.Text(string="Reason", readonly=True, copy=False)
@@ -121,6 +128,16 @@ class SignOcaRequestSigner(models.Model):
             and not self.signed_on
             and not request._pan_is_expired()
             and self._pan_is_turn()
+        )
+
+    def _pan_may_read(self):
+        """The document: while they can sign it, and after they did."""
+        self.ensure_one()
+        state = self.request_id.state
+        return (
+            self._pan_is_open()
+            or state == "2_signed"
+            or bool(self.signed_on and state != "3_cancel")
         )
 
     def _pan_has_address(self):
@@ -192,6 +209,7 @@ class SignOcaRequestSigner(models.Model):
             latitude=latitude,
             longitude=longitude,
         )
+        signer.pan_signed_partner = signer.partner_id.id
         if request.pan_managed and request.state == "2_signed":
             request._pan_finalize()
         else:
@@ -302,6 +320,27 @@ class SignOcaRequestSigner(models.Model):
             drawn = drawn.convert("RGB")
         drawn.save(png, format="PNG")
         return "data:image/png;base64," + base64.b64encode(png.getvalue()).decode()
+
+    # -- the hash of a signature -------------------------------------------
+
+    def _string_to_hash(self):
+        """With the contact as it was at signing: merging contacts is no alteration."""
+        text = super()._string_to_hash()
+        if not self.pan_signed_partner:
+            return text
+        values = json.loads(text)
+        values["partner_id"] = str(self.pan_signed_partner)
+        return json.dumps(values, sort_keys=True, separators=(",", ":"))
+
+    def _compute_altered_hash(self):
+        result = super()._compute_altered_hash()
+        for signer in self:
+            # A merge deletes the contact. While it is there, the signer was replaced.
+            was = signer.pan_signed_partner
+            if was and was != signer.partner_id.id:
+                if self.env["res.partner"].sudo().browse(was).exists():
+                    signer.altered_hash = bool(signer.inalterable_hash)
+        return result
 
     # -- on the page -------------------------------------------------------
 

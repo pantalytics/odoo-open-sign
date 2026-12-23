@@ -1,16 +1,20 @@
 import base64
 from io import BytesIO
 
+from odoo.exceptions import UserError
 from odoo.tests import HttpCase, TransactionCase, tagged
 from odoo.tools.pdf import (
     ArrayObject,
+    DictionaryObject,
     NameObject,
     NumberObject,
     PdfFileReader,
     PdfFileWriter,
+    createStringObject,
 )
 
-from .common import PanSignCase, SignerCase, sample_pdf
+from ..hooks import remember_what_was_kept
+from .common import PanSignCase, SignerCase, sample_pdf, signature_png
 
 LEFT, BOTTOM, RIGHT, TOP = 50, 30, 350, 630
 # From a point on the paper to the place where the reader sees it, from the top left.
@@ -98,3 +102,126 @@ class TestAltered(PanSignCase, TransactionCase):
         )
         self.env.invalidate_all()
         self.assertIn("Document as sent", request.pan_altered)
+
+    def signed(self):
+        request = self.send(self.signer_a)
+        values = {"signature": signature_png(), "text": "Ann"}
+        request.signer_ids.action_sign(
+            {
+                key: dict(item, value=values.get(item["field_type"]))
+                for key, item in request.signatory_data.items()
+            }
+        )
+        self.assertEqual(request.state, "2_signed")
+        self.assertFalse(request.pan_altered)
+        return request
+
+    def merge(self, gone, stays):
+        self.env["base.partner.merge.automatic.wizard"]._merge(
+            [gone.id, stays.id], stays
+        )
+        self.env.invalidate_all()
+        self.assertFalse(gone.exists())
+
+    def test_a_contact_that_was_merged_is_no_alteration(self):
+        request = self.signed()
+        self.merge(self.signer_a, self.signer_b)
+        self.assertEqual(request.signer_ids.partner_id, self.signer_b)
+        self.assertFalse(request.pan_altered)
+
+    def test_another_signer_put_in_its_place_shows(self):
+        request = self.signed()
+        self.env.cr.execute(
+            "UPDATE sign_oca_request_signer SET partner_id = %s WHERE id = %s",
+            [self.signer_b.id, request.signer_ids.id],
+        )
+        self.env.invalidate_all()
+        self.assertTrue(request.pan_altered)
+
+    def test_another_value_after_a_merge_shows(self):
+        request = self.signed()
+        self.merge(self.signer_a, self.signer_b)
+        self.env.cr.execute(
+            "UPDATE sign_oca_request_signer SET signed_on = signed_on - interval "
+            "'1 day' WHERE id = %s",
+            [request.signer_ids.id],
+        )
+        self.env.invalidate_all()
+        self.assertTrue(request.pan_altered)
+
+    def test_a_document_that_was_kept_and_is_gone_shows(self):
+        request = self.send(self.signer_a)
+        self.env.cr.execute(
+            "DELETE FROM ir_attachment WHERE res_model = 'sign.oca.request' "
+            "AND res_id = %s AND res_field = 'pan_original_pdf'",
+            [request.id],
+        )
+        self.env.invalidate_all()
+        self.assertTrue(request.pan_altered)
+
+    def test_upgrade_from_before_this_was_kept(self):
+        """As 19.0.1.1.0 left it: no document as sent, and a contact merged since."""
+        request = self.signed()
+        self.merge(self.signer_a, self.signer_b)
+        self.env.cr.execute(
+            "DELETE FROM ir_attachment WHERE res_model = 'sign.oca.request' "
+            "AND res_id = %s AND res_field = 'pan_original_pdf'",
+            [request.id],
+        )
+        self.env.cr.execute(
+            "UPDATE sign_oca_request SET pan_original_kept = NULL WHERE id = %s",
+            [request.id],
+        )
+        self.env.cr.execute(
+            "UPDATE sign_oca_request_signer SET pan_signed_partner = NULL WHERE id = %s",
+            [request.signer_ids.id],
+        )
+        kept = self.send(self.signer_b)
+        kept.pan_original_kept = False
+        self.env.invalidate_all()
+        remember_what_was_kept(self.env)
+        self.env.invalidate_all()
+        self.assertFalse(request.pan_altered)
+        self.assertTrue(kept.pan_original_kept)
+
+
+def with_signature_field(filled):
+    writer = PdfFileWriter()
+    writer.addPage(PdfFileReader(BytesIO(sample_pdf())).pages[0])
+    field = DictionaryObject(
+        {
+            NameObject("/FT"): NameObject("/Sig"),
+            NameObject("/T"): createStringObject("Signature1"),
+        }
+    )
+    if filled:
+        field[NameObject("/V")] = DictionaryObject(
+            {NameObject("/Type"): NameObject("/Sig")}
+        )
+    # As in most files: the type on the parent, the box on the page below it.
+    kid = DictionaryObject({NameObject("/Subtype"): NameObject("/Widget")})
+    field[NameObject("/Kids")] = ArrayObject([kid])
+    writer._root_object[NameObject("/AcroForm")] = DictionaryObject(
+        {NameObject("/Fields"): ArrayObject([field])}
+    )
+    out = BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+@tagged("post_install", "-at_install")
+class TestDigitallySigned(PanSignCase, TransactionCase):
+    def upload(self, content):
+        return self.send(
+            self.signer_a,
+            source="upload",
+            upload=base64.b64encode(content),
+            name="Signed before",
+        )
+
+    def test_a_document_with_a_digital_signature_is_not_sent(self):
+        with self.assertRaisesRegex(UserError, "already has a digital signature"):
+            self.upload(with_signature_field(True))
+
+    def test_an_empty_signature_field_is_no_signature(self):
+        self.assertEqual(self.upload(with_signature_field(False)).state, "0_sent")

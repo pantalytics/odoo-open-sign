@@ -1,7 +1,7 @@
 {
     "name": "Sign Pro for Sales",
     "summary": "Send a quotation for signature from the quotation itself",
-    "version": "19.0.1.1.0",
+    "version": "19.0.1.1.1",
     "category": "Sales",
     "author": "Pantalytics",
     "website": "https://pantalytics.com",
