@@ -39,7 +39,7 @@
                 <p t-elif="document._pan_is_expired()">This document could be signed until <t t-out="document.pan_valid_until" t-options="{'widget': 'date'}" />.</p>
                 <p t-elif="stopped" t-out="stopped" />
                 <p t-else="">This document can no longer be signed.</p>
-                <p t-if="not signer.pan_refused_on and not waiting and not stopped">Contact <t t-out="document.user_id.name" /> if you still want to sign.</p>
+                <p t-if="not signer.pan_refused_on and not waiting">Contact <t t-out="document.user_id.name" /> if you still want to sign.</p>
             </t>
             <t t-else="">
                 <h2>This link does not work</h2>

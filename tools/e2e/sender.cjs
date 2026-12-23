@@ -145,6 +145,28 @@ const {Odoo, Report, URL_BASE, check, chromium, download, link, makePdf, person,
         await page.locator(".o-mail-Message", {hasText: "Confirmed at 150.00. The signed document is of an earlier version."}).waitFor({timeout: 15000});
         check((await odoo.read("sale.order", quote.id, ["state"])).state === "sale", "not confirmed");
     });
+    await report.scenario("B14", "Quotation sent, a letter typed in the terms and taken out again: it can still be signed", async () => {
+        const customer = await person(odoo, `Customer ${Date.now()}`);
+        for (const note of ["<h1>Terms</h1><p>Net 30</p>", false]) {
+            const quote = await order(customer);
+            await odoo.call("sale.order", "write", [[quote.id], {note}]);
+            const {note: before} = await odoo.read("sale.order", quote.id, ["note"]);
+            const request = await send(odoo, [customer], {record: ["sale.order", quote.id], source: "report"});
+            await openOrder(quote);
+            const terms = page.locator("[name=note] .odoo-editor-editable");
+            await terms.click();
+            await page.keyboard.type("x");
+            await page.keyboard.press("Backspace");
+            await page.locator(".o_form_button_save").click();
+            await settled();
+            const {note: after} = await odoo.read("sale.order", quote.id, ["note"]);
+            check(after !== before, "the editor left no mark, so this shows nothing");
+            await openOrder(quote);
+            check(!(await banner.isVisible()), `warns: ${before} became ${after}`);
+            await signByHttp(await link(odoo, customer));
+            check((await odoo.read("sign.oca.request", request, ["state"])).state === "2_signed", "not signed");
+        }
+    });
     await report.scenario("B09", "Place the fields by hand: right click, pick, drag, Send", async () => {
         const ann = await person(odoo, `Ann ${Date.now()}`);
         const id = await send(odoo, [ann], {placement: "manual"});

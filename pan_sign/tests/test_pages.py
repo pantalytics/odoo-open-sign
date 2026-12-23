@@ -1,4 +1,5 @@
 import base64
+from contextlib import contextmanager
 from io import BytesIO
 from unittest.mock import patch
 
@@ -301,6 +302,44 @@ class TestAltered(PanSignCase, TransactionCase):
         for request in replaced | half_replaced:
             self.assertReplaced(request, request.signer_ids.sorted("id")[1])
 
+    @contextmanager
+    def one_document_at_a_time(self):
+        """No two documents in memory, however many requests there are."""
+        field = self.env["sign.oca.request"]._fields["data"]
+        original = type(field).read
+        read = []
+
+        def counted(this, records):
+            original(this, records)
+            if this is field:
+                read.append(len(field._get_all_cache_ids(records.env)))
+
+        self.env.flush_all()
+        self.env.invalidate_all()
+        with patch.object(type(field), "read", counted):
+            yield
+        self.assertGreater(len(read), 2)
+        self.assertEqual(max(read), 1)
+
+    def test_the_upgrade_reads_one_document_at_a_time(self):
+        requests = [self.send(self.signer_a) for _n in range(4)]
+        for request in requests:
+            self.empty(request, "pan_data_hash")
+        with self.one_document_at_a_time():
+            hooks.remember_open_documents(self.env)
+        self.env.invalidate_all()
+        for request in requests:
+            self.assertEqual(request.pan_data_hash, request.pan_original_hash)
+
+    def test_the_reminders_read_one_document_at_a_time(self):
+        requests = self.env["sign.oca.request"]
+        for _n in range(4):
+            requests |= self.send(self.signer_a)
+        requests.pan_last_sent = "2020-01-01"
+        with self.one_document_at_a_time():
+            requests._cron_pan_sign_reminders()
+        self.assertEqual(requests.mapped("pan_reminder_count"), [1] * 4)
+
     def test_upgrade_tells_prints_from_other_documents(self):
         named = self.send(self.signer_a, name=self.record.display_name)
         other = self.send(self.signer_a, name="Terms")
@@ -346,6 +385,31 @@ def with_form(make):
     writer.addPage(PdfFileReader(BytesIO(sample_pdf())).pages[0])
     writer._root_object[NameObject("/AcroForm")] = make(writer)
     return written(writer)
+
+
+@tagged("post_install", "-at_install")
+class TestAppIsGone(SignerCase, HttpCase):
+    def test_a_request_on_a_record_of_an_app_that_is_gone(self):
+        request = self.send(self.signer_a)
+        self.env.flush_all()
+        self.env.cr.execute(
+            "UPDATE sign_oca_request SET record_ref = 'gone.app,1', "
+            "pan_last_sent = '2020-01-01', pan_printed = NULL WHERE id = %s",
+            [request.id],
+        )
+        self.env.invalidate_all()
+        form = {"record_ref": {}, "state": {}, "signer_ids": {"fields": {"model": {}}}}
+        self.assertFalse(request.web_read(form)[0]["record_ref"])
+        hooks.tell_prints_apart(self.env)
+        self.assertEqual(request.pan_printed, "no")
+        request.pan_last_sent = "2020-01-01"
+        request._cron_pan_sign_reminders()
+        self.assertEqual(request.pan_reminder_count, 1)
+        signer = request.signer_ids
+        page = self.url_open(f"/sign_oca/document/{signer.id}/{signer.access_token}")
+        self.assertEqual(page.status_code, 200)
+        self.sign(signer)
+        self.assertEqual(request.state, "2_signed")
 
 
 @tagged("post_install", "-at_install")

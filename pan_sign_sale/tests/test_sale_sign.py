@@ -322,6 +322,111 @@ class TestSaleSign(SaleSignCase, TransactionCase):
         ]
         return hashlib.sha256(json.dumps(says).encode()).hexdigest()
 
+    def test_opening_the_terms_is_no_change(self):
+        """Odoo's editor leaves its mark, also when nothing was typed."""
+        image = '<img src="/web/image/7-ab/logo.png">'
+        for before, after in (
+            ("<p>Net 30</p>", '<p data-oe-version="2.0">Net 30</p>'),
+            ("<h1>Terms</h1><p>A</p>", '<h1 data-oe-version="2.0">Terms</h1><p>A</p>'),
+            ("<p><b>A</b> b</p>", '<p data-oe-version="2.0"><strong>A</strong> b</p>'),
+            ("<p>a<span>b</span></p>", '<div data-oe-version="2.0">ab<br></div>'),
+            (
+                '<p><a href="https://example.com/t">T</a></p>',
+                '<p data-oe-version="2.0">\ufeff<a class="o_link" href="https://example.com/t">\ufeffT\ufeff</a>\ufeff</p>',
+            ),
+            (f"<p>{image}</p>", f'<div data-oe-version="2.0">{image}</div>'),
+            (False, '<div data-oe-version="2.0"><br></div>'),
+            ("<p><br></p>", False),
+        ):
+            with self.subTest(before=before):
+                self.order.note = before
+                request = self.send()
+                self.order.note = after
+                self.assertFalse(self.outdated())
+        self.fill_in(request)
+        self.assertEqual(request.state, "2_signed")
+
+    def test_other_terms_are_a_change(self):
+        for before, after in (
+            ("<p>Net 30</p>", "<p>Net 60</p>"),
+            ("<p>Net 30</p>", False),
+            ("<p>Net 30</p>", "<p><s>Net 30</s></p>"),
+            (
+                '<p><a href="https://example.com/a">T</a></p>',
+                '<p><a href="https://example.com/b">T</a></p>',
+            ),
+            (
+                '<p><img src="/web/image/7-ab/logo.png"></p>',
+                '<p><img src="/web/image/8-cd/logo.png"></p>',
+            ),
+            (
+                '<p><img src="data:image/png;base64,AAAA"></p>',
+                '<p><img src="data:image/png;base64,BBBB"></p>',
+            ),
+            ("<p>A</p>", '<p>A</p><p><img src="/web/image/7-ab/logo.png"></p>'),
+        ):
+            with self.subTest(before=before, after=after):
+                self.order.note = before
+                request = self.send()
+                self.order.note = after
+                self.assertTrue(self.outdated())
+                self.assertRefused(request)
+
+    def test_opening_the_other_fields_is_no_change(self):
+        self.order.commitment_date = "2027-03-01 10:00:13"
+        self.order.order_line.name = "Consulting\n\nTwo days "
+        self.send()
+        self.order.commitment_date = "2027-03-01 10:00:00"
+        self.order.order_line.name = "Consulting\nTwo days"
+        self.assertFalse(self.outdated())
+        self.order.order_line.name = "Consulting\nTwo weeks"
+        self.assertTrue(self.outdated())
+
+    def kept_in_1_5_2(self, order):
+        """What 19.0.1.1.1 and 19.0.1.1.2 kept: the terms as they are stored."""
+        rounded = order.currency_id.round
+        says = [
+            order.partner_id.id,
+            order.partner_invoice_id.id,
+            order.partner_shipping_id.id,
+            order.client_order_ref or "",
+            str(order.commitment_date or ""),
+            order.currency_id.id,
+            rounded(order.amount_untaxed),
+            rounded(order.amount_total),
+            order.payment_term_id.id,
+            str(order.validity_date or ""),
+            str(order.note or ""),
+            [
+                [
+                    line.display_type or "",
+                    line.name or "",
+                    line.product_uom_qty,
+                    line.product_uom_id.id,
+                    line.price_unit,
+                    line.discount,
+                    sorted(line.tax_ids.ids),
+                ]
+                for line in order.order_line.sorted()
+                if not line.is_downpayment
+            ],
+        ]
+        return hashlib.sha256(json.dumps(says).encode()).hexdigest()
+
+    def test_a_request_from_the_version_before_still_signs(self):
+        self.order.note = "<h1>Terms</h1><p>Net  30</p>"
+        self.order.order_line.name = "Consulting\n\nTwo days "
+        self.order.commitment_date = "2027-03-01 10:00:13"
+        request = self.send()
+        for kept in (self.kept_before, self.kept_in_1_5_2):
+            request.pan_record_digest = kept(self.order)
+            self.assertFalse(self.outdated())
+        self.order.client_order_ref = "PO 7"
+        self.assertRefused(request)
+        self.order.client_order_ref = False
+        self.fill_in(request)
+        self.assertEqual(request.state, "2_signed")
+
     def test_only_what_was_kept_is_compared(self):
         """An upgrade refuses nobody: a request has the fields of its own version."""
         request = self.send()
@@ -437,6 +542,7 @@ class TestSalePortal(SaleSignCase, HttpCase):
         text = self.page(request).text
         self.assertIn("This quotation changed. Ask for a new one.", text)
         self.assertNotIn("not your turn", text)
+        self.assertIn(f"Contact {request.user_id.name}", " ".join(text.split()))
         signer = request.signer_ids.sudo()
         answer = self.make_jsonrpc_request(
             f"/sign_oca/sign/{signer.id}/{signer.access_token}", {"items": {}}

@@ -1,6 +1,7 @@
 import base64
 import hashlib
 
+from .models.sign_oca_request import one_by_one
 from .models.signing_links import without_links
 
 
@@ -43,7 +44,7 @@ def decide_where_to_post(env):
         r for r, state, model in env.cr.fetchall() if state == "0_sent" and model in env
     ]
     env.invalidate_all()
-    for request in env["sign.oca.request"].browse(is_open):
+    for request in one_by_one(env["sign.oca.request"].browse(is_open)):
         record = request._pan_source_record()
         if record and request._pan_may_post(record.with_user(request.user_id)):
             request.pan_posts_on_record = True
@@ -80,11 +81,9 @@ def remember_what_was_kept(env):
     )
     ids = [row[0] for row in env.cr.fetchall()]
     env.invalidate_all()
-    for signer in env["sign.oca.request.signer"].browse(ids):
+    for signer in one_by_one(env["sign.oca.request.signer"].browse(ids)):
         if signer.altered_hash and (partner := _merged_contact(signer)):
             signer.pan_signed_partner = partner
-        signer.invalidate_recordset()
-        signer.request_id.invalidate_recordset()
 
 
 def remember_open_documents(env):
@@ -92,9 +91,8 @@ def remember_open_documents(env):
     was sent, or that the last signer left: sign_oca keeps the SHA-1 of that one. When
     it is another one, that hash is kept, so that it shows."""
     requests = env["sign.oca.request"].with_context(active_test=False, bin_size=False)
-    for request in requests.search(
-        [("state", "=", "0_sent"), ("pan_data_hash", "=", False)]
-    ):
+    todo = requests.search([("state", "=", "0_sent"), ("pan_data_hash", "=", False)])
+    for request in one_by_one(todo):
         document = base64.b64decode(request.data or b"")
         found = hashlib.sha256(document).hexdigest()
         if any(request.signer_ids.mapped("signed_on")):
@@ -104,7 +102,6 @@ def remember_open_documents(env):
         elif request.pan_original_hash:
             found = request.pan_original_hash
         request.pan_data_hash = found
-        request.invalidate_recordset()
 
 
 def tell_prints_apart(env):
@@ -117,13 +114,8 @@ def tell_prints_apart(env):
     )
     env.invalidate_all()
     requests = env["sign.oca.request"].with_context(active_test=False)
-    for request in requests.search([("pan_printed", "=", False)]):
-        env.cr.execute(
-            "SELECT split_part(record_ref, ',', 1) FROM sign_oca_request WHERE id = %s",
-            [request.id],
-        )
-        model = env.cr.fetchone()[0]
-        record = request._pan_source_record() if model in env else None
+    for request in one_by_one(requests.search([("pan_printed", "=", False)])):
+        record = request._pan_source_record()
         printed = bool(record) and record.display_name == request.name
         request.pan_printed = "yes" if printed else "no"
 

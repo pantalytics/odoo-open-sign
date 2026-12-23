@@ -149,6 +149,8 @@ script here, `✗` was not run, with the reason.
 | B13 | Sales | Changes the price after it was signed, then confirms | A note: confirmed at the new total, the signed document is of an earlier version | browser |
 | Q11 | Customer | Signs, then accepts another total in the portal | The same note | http |
 | Q12 | Customer | Accepts a changed quotation in the portal, then opens the old link | The old document can no longer be signed | http |
+| B14 | Sales | Types a letter in the terms and takes it out again | No change, it can be signed | browser |
+| Q15 | Sales | Changes a link or a picture in the terms, or strikes something out | The old document can no longer be signed | unit |
 | Q13 | Sales | Confirms, or changes what is not on the quotation; merges the customer | No change, it can be signed | unit |
 | Q14 | Sales | Sends a print from before a change, or a reminder for one | Refused, says so | unit |
 | B07 | Sales | Cancels the quotation | The link does not sign any more | browser |
@@ -172,6 +174,8 @@ script here, `✗` was not run, with the reason.
 | G04 | Anybody | Downloads by guessing a number | 404 | http |
 | G05 | Administrator | Deletes a request that was sent | Refused | unit |
 | U01 | Administrator | Upgrades from 19.0.1.0.0 and 19.0.1.4.1 with open, half signed and signed requests, quotations among them, and contacts merged before and after | All go on, links keep working, nothing shows as changed | by hand |
+| U05 | Administrator | Upgrades with 4,000 open requests | One document in memory at a time, also for the reminders | unit, by hand |
+| U06 | Anybody | A request on a record of an app that was uninstalled | Opens, reminds and signs, without the record | http |
 | U02 | Administrator | Uninstalls and installs again | The log stays, sending works | by hand |
 | U03 | Administrator | Deleted or changed a mail template or role, then upgrades | Stays that way | unit |
 | U04 | admin and demo | Every menu of Sign and Sales, and one record in each | No error | by hand |

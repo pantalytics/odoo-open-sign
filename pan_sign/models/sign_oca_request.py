@@ -57,8 +57,28 @@ def _name(record, field):
     return record._fields[field]._description_string(record.env)
 
 
+def one_by_one(records):
+    """Each record without those before and after it in memory: a request has a document
+    and the pictures of its signatures, and Odoo reads up to a thousand at once."""
+    for record in records:
+        yield record.with_prefetch()
+        record.env.flush_all()
+        record.env.invalidate_all()
+
+
+class RecordReference(fields.Reference):
+    """Nothing, instead of an error, when the app of the record is not here any more."""
+
+    def convert_to_record(self, value, record):
+        if value and value.partition(",")[0] not in record.env:
+            return None
+        return super().convert_to_record(value, record)
+
+
 class SignOcaRequest(models.Model):
     _inherit = "sign.oca.request"
+
+    record_ref = RecordReference()
 
     pan_managed = fields.Boolean(
         string="Sent with Sign Pro",
@@ -701,7 +721,7 @@ class SignOcaRequest(models.Model):
                 ("pan_valid_until", "!=", False),
             ]
         )
-        for record in due:
+        for record in one_by_one(due):
             try:
                 with self.env.cr.savepoint():
                     record._pan_follow_up()

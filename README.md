@@ -47,7 +47,8 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
   and for how many days a request made from it is valid.
 - **A quotation that changes.** When the lines, prices, customer or terms change after
   sending, the quotation says so and the document that is out can no longer be signed:
-  the link tells the customer to ask for a new one. Printing and sending it again cancels
+  the link tells the customer to ask for a new one. That goes for filling in the customer
+  reference or the delivery date after sending as well. Printing and sending it again cancels
   the earlier request, and so do cancelling and deleting the quotation. Another document
   sent from the quotation leaves its request open. Once the order is confirmed there are
   no more reminders; a request for the same quotation can still be signed. When it was
