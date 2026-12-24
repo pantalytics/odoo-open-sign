@@ -485,3 +485,85 @@ class TestDigitallySigned(PanSignCase, TransactionCase):
             self.assertLess(len(visited), 100)
         reader = PdfReader(BytesIO(self.in_a_circle(True)))
         self.assertTrue(pdf_pages.digitally_signed(reader))
+
+
+def pdf_with(content, root="", resources="", more=()):
+    """A PDF of one page, written by hand: other programs write what ours never would."""
+    objects = [
+        f"<< /Type /Catalog /Pages 2 0 R {root} >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R"
+        f" /Resources << {resources} >> >>",
+        f"<< /Length {len(content)} >>\nstream\n{content}\nendstream",
+        *more,
+    ]
+    out, places = "%PDF-1.7\n", []
+    for number, body in enumerate(objects, 1):
+        places.append(len(out))
+        out += f"{number} 0 obj\n{body}\nendobj\n"
+    start = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n"
+    out += "".join(f"{place:010} 00000 n \n" for place in places)
+    out += f"trailer << /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{start}\n"
+    return (out + "%%EOF\n").encode()
+
+
+@tagged("post_install", "-at_install")
+class TestOddDocuments(PanSignCase, TransactionCase):
+    """What the signer would run into, the sender hears."""
+
+    def upload(self, content, **values):
+        values = {"source": "upload", "upload": base64.b64encode(content), **values}
+        return self.send(self.signer_a, **values)
+
+    def test_a_page_that_cannot_be_written_on(self):
+        odd = pdf_with("0 0 m ) >> 9 9 l S")
+        with self.assertRaisesRegex(UserError, "Nothing can be written"):
+            self.upload(odd, placement="last_page")
+        # On a page of its own nothing has to be written on the odd one.
+        self.assertEqual(self.upload(odd, placement="page").state, "0_sent")
+
+    def test_a_layer_that_is_off_is_not_sent(self):
+        def layers(off):
+            return pdf_with(
+                "/OC /L1 BDC 0 0 m 9 9 l S EMC",
+                f"/OCProperties << /OCGs [5 0 R] /D << /OFF [{off}] >> >>",
+                "/Properties << /L1 5 0 R >>",
+                ["<< /Type /OCG /Name (Old prices) >>"],
+            )
+
+        with self.assertRaisesRegex(UserError, "layers that are switched off"):
+            self.upload(layers("5 0 R"))
+        self.assertEqual(self.upload(layers("")).state, "0_sent")
+
+    def test_a_form_for_adobe_reader_is_not_sent(self):
+        form = "/AcroForm << /Fields [] /XFA (<xdp/>) >>"
+        with self.assertRaisesRegex(UserError, "Only Adobe Reader"):
+            self.upload(pdf_with("0 0 m 9 9 l S", form))
+
+
+@tagged("post_install", "-at_install")
+class TestLongAuditTrail(TransactionCase):
+    def test_every_event_is_on_the_paper(self):
+        drawn = []
+        original = pdf_pages.Table.drawOn
+
+        def draw(table, can, x, y, *args):
+            drawn.append((y, len(table._cellvalues)))
+            return original(table, can, x, y, *args)
+
+        address = "a.very.long.name@" + "department." * 8 + "example.com"
+        event = ("2026-12-24 10:00:00 UTC", f"Reminder sent: {address}", "Ann", "::1")
+        labels = {
+            "signer_header": ["Signer", "Email", "Signed on", "IP", "Browser"],
+            "event_header": ["When", "What", "Who", "IP"],
+            "footer": "",
+        }
+        with patch.object(pdf_pages.Table, "drawOn", draw):
+            pdf_pages.audit_trail_page(
+                "Audit trail", [("Document", "Contract")], [], [event] * 70, labels
+            )
+        self.assertGreater(min(y for y, _rows in drawn), 0, "Below the paper")
+        # The header is drawn again on each part.
+        events = drawn[2:]
+        self.assertEqual(sum(rows - 1 for _y, rows in events), 70)

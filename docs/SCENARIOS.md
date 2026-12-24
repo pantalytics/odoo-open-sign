@@ -3,7 +3,7 @@
 What people do with Sign Pro, on purpose and by accident, and what has to happen.
 
 How it is covered: `unit` and `http` are Odoo tests (`tools/ci_test.sh`), `browser` is
-`tools/e2e/run.sh` with the same id, `by hand` was done once on 2026-12-23 and has no
+`tools/e2e/run.sh` with the same id, `by hand` was done once, on 2026-12-23 or 24, and has no
 script here, `✗` was not run, with the reason.
 
 ## Sending
@@ -52,6 +52,11 @@ script here, `✗` was not run, with the reason.
 | S27 | Signer | A slow line, presses Sign again | One signature | browser |
 | S28 | Signer | Types and presses Sign at once | The text is in the document | browser |
 | S30 | Signer | Leaves the question for the location open | Signs without a location | browser |
+| S32 | Signer | Turns the phone before Next, or the window changes size, and turns it back once the signature is in | One window for the signature, it stays, signs | browser |
+| S33 | Signer | Reads 30 pages to the end, goes back and presses Next | One window for each signature | browser |
+| S34 | Signer | Holds the phone on its side all the way; zooms in after the signature; empties the name and types another; refuses on the phone | Fits, the signature stays, Sign shows once all is filled in, told that it is refused | by hand |
+| S35 | Signer | Types while the keyboard makes the page itself smaller, as some browsers inside an app do | Keeps typing | ✗ the page can be drawn again: what was typed stays, the field has to be tapped again |
+| S36 | Signer | The website app is installed; the mail, the page and the browser in English or Dutch, at 1440 and 390 | Signs, downloads and refuses in the language of the mail | by hand |
 | S17 | 王小明 | Signs | Types the name in letters that print | browser |
 | S18 | محمد علي | Signs | The same | browser |
 | S19 | Zoë Łukasz Ελένη Борис | Signs | Name printed as it is | browser |
@@ -96,6 +101,11 @@ script here, `✗` was not run, with the reason.
 | O04 | Sender | Changes the order after sending | Refused | unit |
 | O05 | Sender | A template with an order | Asked in that order | unit |
 | O06 | One of two | Signs | Not complete until both have | http |
+| O09 | Second of three in order | Refuses after the first signed | Closed; the third is never asked, the first reads that it was cancelled, no signed PDF to download | by hand |
+| O10 | First in order | Sends the same signature three times at once | One signature, one mail to the second | by hand |
+| O11 | One signs, one refuses | At the same moment | Signed or refused, never both | by hand |
+| O12 | Second in order | The last day passes after the first signed; the sender then moves it | Says until when, cannot sign; signs once it is moved | by hand |
+| O13 | Portal user, second in line | Opens it from My account at 1440 and 390 | "It is not your turn yet", no download | by hand |
 
 ## Refusing, reminding, expiring
 
@@ -110,6 +120,7 @@ script here, `✗` was not run, with the reason.
 | R06 | Cron | Past the last day | Cancelled, the sender is told | unit |
 | R07 | Sender in Auckland | Valid until today | Until the end of that day there | unit |
 | R08 | Cron | Killed half way | All of that run is undone; the next run mails everybody once | unit |
+| R12 | Cron | Runs twice, with a cancelled and an expired request | Expired once, no mail for the cancelled one | by hand |
 | R09 | Sender | The mail server does not answer when sending, or later when the mail queue runs; a mail bounces | The request says per signer that the mail did not arrive and why, the card says so too | unit; the first by hand on 2026-12-24 |
 | R10 | Sender | Presses Send again once mail works | Only who did not get the mail is asked, the failed mail is not sent any more, it is not counted as a reminder | unit; by hand on 2026-12-24 |
 | R11 | Sender | An open request from before 19.0.1.6.1 whose mail failed | The same | unit; by hand from 19.0.1.6.0 on 2026-12-24 |
@@ -131,6 +142,12 @@ script here, `✗` was not run, with the reason.
 | D05 | A PDF that already has a digital signature | Refused, says so. An empty signature field is fine | unit |
 | D06 | The contact of a signer merged into another one after signing | No red line; another signer or value put there by hand does show | unit |
 | D07 | A document as sent that was never kept, or was kept and is gone | No red line; a red line | unit |
+| D11 | A page with content that cannot be read here, so nothing can be written on it | Refused when a field is on it, says what to do; sent when the signatures are on a page of their own | unit, by hand |
+| D12 | A PDF with layers that are switched off, such as a drawing | Refused, says what to do: the signed PDF would show them | unit, by hand |
+| D13 | A form that only Adobe Reader can show | The same: the signed PDF would say "Please wait" | unit, by hand |
+| D14 | Four signers in order with long addresses, each reminded three times | Every event is in the audit trail | unit, by hand |
+| D15 | A scan without text, a page of A0, a page without content, the same page twice, 120 pages of links to each other, a comment, a form value that was never drawn | Signs, and all of it is still there | by hand |
+| D16 | A PDF whose first page is cut off halfway in its compressed text, signed at the bottom of the last page | The sender is told | ✗ the page of the signer stays without fields |
 
 ## Templates
 
