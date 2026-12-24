@@ -235,3 +235,23 @@ class TestDutchPages(SignerCase, HttpCase):
         response = self.url_open("/website/translations?lang=nl_NL").json()
         text = str(response)
         self.assertIn(". Je tekent als", text)
+
+    def test_the_scripts_of_oca_say_our_words(self):
+        """The web client looks in the words of the module itself, then in one list of
+        all modules. That one has no fixed order: the last to come wins."""
+        for path in ("/web/webclient/translations", "/website/translations"):
+            answer = self.url_open(f"{path}?lang=nl_NL").json()
+            words = {
+                module: {m["id"]: m["string"] for m in found["messages"]}
+                for module, found in answer["modules"].items()
+            }
+            for entry in polib.pofile(file_path("pan_sign/i18n_extra/nl.po")):
+                if "odoo-javascript" not in entry.comment:
+                    continue
+                said = {words["sign_oca"].get(entry.msgid)} - {None} or {
+                    found[entry.msgid]
+                    for found in words.values()
+                    if entry.msgid in found
+                }
+                with self.subTest(path, word=entry.msgid):
+                    self.assertEqual(said, {entry.msgstr})
