@@ -3,6 +3,7 @@ import re
 from io import BytesIO
 
 import polib
+from lxml import etree
 
 from odoo.exceptions import UserError
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
@@ -76,6 +77,19 @@ class TestDutchComplete(DutchCase, TransactionCase):
                 name = where.split(",")[1]
                 terms = record._fields[name].get_trans_terms(record[name])
                 self.assertIn(entry.msgid, terms, xml_id)
+
+    def test_our_mails_have_dutch_as_they_are_shipped(self):
+        """2026-12-24: the Dutch file was made from a database where somebody had
+        changed the invitation, so the mail we ship had none."""
+        dutch = {
+            e.msgid: e.msgstr for e in polib.pofile(file_path("pan_sign/i18n/nl.po"))
+        }
+        tree = etree.parse(file_path("pan_sign/data/mail_templates.xml"))
+        for field in tree.iterfind(".//field[@name='body_html']"):
+            shipped = (field.text or "") + "".join(
+                etree.tostring(node, encoding="unicode") for node in field
+            )
+            self.assertTrue(dutch.get(shipped.lstrip("\n")), shipped[:300])
 
 
 @tagged("post_install", "-at_install")
