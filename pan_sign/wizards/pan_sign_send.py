@@ -5,7 +5,7 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError
 from odoo.tools.pdf import merge_pdf
 
-from ..models import pdf_pages
+from ..models import languages, pdf_pages
 
 
 class PanSignSend(models.TransientModel):
@@ -143,22 +143,48 @@ class PanSignSend(models.TransientModel):
         Role = self.env["sign.oca.role"].sudo()
         roles = Role
         for number in range(1, count + 1):
-            name = f"Signer {number}"
+            name = self.env._("Signer %s", number)
             role = self.env.ref(
                 f"pan_sign.sign_role_signer_{number}", raise_if_not_found=False
             )
             role = role or Role.search(
-                [("name", "=", name), ("id", "not in", roles.ids)], limit=1
+                [
+                    ("name", "in", (name, f"Signer {number}")),
+                    ("id", "not in", roles.ids),
+                ],
+                limit=1,
             )
             roles += role.sudo() if role else Role.create({"name": name})
         return roles
 
+    def _in_language_of_signers(self):
+        """For the words in the document, which every signer reads."""
+        return self.with_context(
+            lang=languages.shared(
+                self.env, self.signer_ids.partner_id, self._company(self._record())
+            )
+        )
+
+    def _field_names(self):
+        _ = self.env._
+        return {"signature": _("Signature"), "name": _("Name"), "date": _("Date")}
+
+    def _field_name(self, kind, field):
+        """In the language of the signers, unless somebody gave the field a name."""
+        ours = {
+            self.with_context(lang=code)._field_names()[kind]
+            for code, _name in self.env["res.lang"].get_installed()
+        } | {kind.capitalize()}
+        if field and field.name not in ours:
+            return field.name
+        return self._in_language_of_signers()._field_names()[kind]
+
     def _signatory_data(self, pdf, roles):
         # The record of a field may be deleted; what is placed is then the same.
         kinds = {
-            "signature": ("sign_oca.sign_field_signature", "signature", "Signature"),
-            "name": ("sign_oca.sign_field_name", "text", "Name"),
-            "date": ("pan_sign.sign_field_date", "text", "Date"),
+            "signature": ("sign_oca.sign_field_signature", "signature"),
+            "name": ("sign_oca.sign_field_name", "text"),
+            "date": ("pan_sign.sign_field_date", "text"),
         }
         defaults = {"name": "name", "date": pdf_pages.DATE}
         if self.placement == "manual":
@@ -172,9 +198,9 @@ class PanSignSend(models.TransientModel):
             else:
                 layout = pdf_pages.last_page_layout(index)
             for kind in ("signature", "name", "date"):
-                xmlid, field_type, name = kinds[kind]
+                xmlid, field_type = kinds[kind]
                 field = self.env.ref(xmlid, raise_if_not_found=False)
-                name = field.name if field else name
+                name = self._field_name(kind, field)
                 data[str(item_id)] = dict(
                     layout[kind],
                     id=item_id,
@@ -217,14 +243,13 @@ class PanSignSend(models.TransientModel):
         pdf = self._document_pdf()
         pdf_pages.checked_page_count(self.env, pdf)
         if self.placement == "page":
+            words = self._in_language_of_signers()
             labels = {
-                "heading": self.env._("Signatures"),
-                "intro": self.env._(
+                "heading": words.env._("Signatures"),
+                "intro": words.env._(
                     "By signing, each signer agrees to the document above."
                 ),
-                "signature": self.env._("Signature"),
-                "name": self.env._("Name"),
-                "date": self.env._("Date"),
+                **words._field_names(),
             }
             # A name the font cannot print is on the page as the address it is sent to.
             names = [

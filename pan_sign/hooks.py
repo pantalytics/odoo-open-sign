@@ -1,5 +1,6 @@
 import base64
 import hashlib
+from collections import Counter
 
 from .models.sign_oca_request import one_by_one
 from .models.signing_links import without_links
@@ -19,6 +20,7 @@ def post_init_hook(env):
     remember_open_documents(env)
     tell_prints_apart(env)
     open_to_administrators(env)
+    speak_own_language(env)
 
 
 def open_to_administrators(env):
@@ -30,6 +32,45 @@ def open_to_administrators(env):
         administrators.write(
             {"group_ids": [(4, env.ref("sign_oca.sign_oca_group_admin").id)]}
         )
+
+
+def names(env):
+    """Roles and fields as they come. They have one name for everybody."""
+    _ = env._
+    return {
+        "pan_sign.sign_field_date": _("Date"),
+        "sign_oca.sign_field_name": _("Name"),
+        "sign_oca.sign_field_email": _("Email"),
+        "sign_oca.sign_field_phone": _("Phone"),
+        "sign_oca.sign_field_text": _("Text"),
+        "sign_oca.sign_field_signature": _("Signature"),
+        "sign_oca.sign_field_check": _("Checkbox"),
+        "sign_oca.sign_role_customer": _("Customer"),
+        "sign_oca.sign_role_employee": _("Employee"),
+        **{
+            f"pan_sign.sign_role_signer_{number}": _("Signer %s", number)
+            for number in range(1, 5)
+        },
+    }
+
+
+def speak_own_language(env):
+    """Give them the name in the language most colleagues use. What somebody changed is
+    theirs, and an upgrade does not take this name away again."""
+    colleagues = env["res.users"].search([("share", "=", False)])
+    langs = Counter(user.lang or "en_US" for user in colleagues)
+    lang = langs.most_common(1)[0][0] if langs else "en_US"
+    english = names(env(context={**env.context, "lang": "en_US"}))
+    own = names(env(context={**env.context, "lang": lang}))
+    for xml_id, shipped in english.items():
+        record = env.ref(xml_id, raise_if_not_found=False)
+        # sign_oca calls its box Check.
+        shipped = "Check" if shipped == "Checkbox" else shipped
+        if record and record.name == shipped and own[xml_id] != english[xml_id]:
+            record.name = own[xml_id]
+            env["ir.model.data"].search(
+                [("model", "=", record._name), ("res_id", "=", record.id)]
+            ).noupdate = True
 
 
 def decide_where_to_post(env):

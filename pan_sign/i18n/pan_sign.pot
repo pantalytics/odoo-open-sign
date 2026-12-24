@@ -1,0 +1,1622 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pan_sign
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261215\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-24 01:54+0000\n"
+"PO-Revision-Date: 2026-12-24 01:54+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "%(document)s (signed).pdf"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "%(document)s is signed by everyone."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+msgid "%(document)s was not signed by everyone in time."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_log.py:0
+msgid "%(name)s (logged in as %(user)s)"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_signer.py:0
+msgid "%(name)s cannot be put on the page."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_signer.py:0
+msgid "%(name)s is not filled in."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+msgid ""
+"%(names)s cannot be mailed about %(document)s: the contact is archived or "
+"has no email address."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_mixin.py:0
+msgid "%(record)s was deleted."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_signer.py:0
+msgid "%(signer)s refused to sign %(document)s."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-javascript
+#: code:addons/pan_sign/static/src/xml/sign_portal.xml:0
+msgid ". You sign as"
+msgstr ""
+
+#. module: pan_sign
+#: model:mail.template,body_html:pan_sign.mail_template_sign_reminder
+msgid ""
+"<div style=\"margin: 0; padding: 0;\">\n"
+"    <p>Hello <t t-out=\"object.partner_id.name or ''\">Jane</t>,</p>\n"
+"    <p><strong t-out=\"object.request_id.name or ''\">S00042</strong> from <t t-out=\"object.request_id.company_id.name or ''\">YourCompany</t> is still waiting for your signature.</p>\n"
+"    <p style=\"margin: 24px 0;\">\n"
+"        <a t-att-href=\"object.get_base_url() + object.access_url\" style=\"padding: 10px 18px; border-radius: 4px; background-color: #5b58d8; color: #ffffff; text-decoration: none;\">Review and sign</a>\n"
+"    </p>\n"
+"    <p style=\"color: #6b7280; font-size: 12px;\">This link is personal. Anyone who has it can sign in your name: do not forward this mail, and take the link out when you answer it.</p>\n"
+"</div>\n"
+"        "
+msgstr ""
+
+#. module: pan_sign
+#: model:mail.template,body_html:pan_sign.mail_template_sign_completed
+msgid ""
+"<div style=\"margin: 0; padding: 0;\">\n"
+"    <p>Hello <t t-out=\"object.partner_id.name or ''\">Jane</t>,</p>\n"
+"    <p>Everyone has signed <strong t-out=\"object.request_id.name or ''\">S00042</strong>. The signed copy is attached, with the audit trail on its last page.</p>\n"
+"</div>\n"
+"        "
+msgstr ""
+
+#. module: pan_sign
+#: model:mail.template,body_html:pan_sign.mail_template_sign_invite
+msgid "<p>OUR OWN invite</p>"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields.selection,name:pan_sign.selection__pan_sign_send__source__attachment
+msgid "A PDF on the record"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+msgid "A field is on a page the document does not have. Place it again."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+msgid "A new request starts as a draft."
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.pan_sign_send_form
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_template_form_view
+msgid "A note for the signers (optional)"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid ""
+"A personal link sent to the signer's email address. Whoever opens it can "
+"sign."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_template__pan_valid_days
+msgid ""
+"A request made from this template can be signed for this many days. 0: no "
+"end."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+msgid "A request that was sent cannot be deleted."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+msgid "A sent request can no longer change."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_log__access_token
+msgid "Access Token"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_log__action
+msgid "Action"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+msgid "Add at least one signer first."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/wizards/pan_sign_send.py:0
+msgid "Add at least one signer."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/controllers/main.py:0
+msgid "All"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_altered
+msgid "Altered"
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_template_search_view
+msgid "Archived"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/wizards/pan_sign_send.py:0
+msgid "At most %(max)s signers per document."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_reminder_max
+msgid "At most (reminders)"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields.selection,name:pan_sign.selection__pan_sign_send__placement__last_page
+msgid "At the bottom of the last page"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_ir_attachment
+msgid "Attachment"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "Audit trail"
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_refuse
+msgid "Back"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request__pan_original_kept
+msgid "Before 19.0.1.3.0 only the hash was kept."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_log__pan_user_agent
+msgid "Browser"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/wizards/pan_sign_send.py:0
+msgid "By signing, each signer agrees to the document above."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__cancel_open
+msgid "Cancel the earlier request"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields.selection,name:pan_sign.selection__sign_oca_request_log__action__pan_changed
+msgid "Changed"
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_form_view
+msgid "Changed outside Odoo since it was sent or signed:"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/hooks.py:0
+msgid "Checkbox"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_tag__color
+msgid "Color"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "Company"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+#: model:ir.model.fields.selection,name:pan_sign.selection__sign_oca_request_log__action__pan_completed
+msgid "Completed"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_completed_on
+msgid "Completed on"
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_closed
+msgid "Contact"
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.pan_sign_send_form
+msgid "Continue"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "Created"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__create_uid
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send_signer__create_uid
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_tag__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__create_date
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send_signer__create_date
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_tag__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/hooks.py:0
+msgid "Customer"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request_signer__access_url
+msgid "Customer Portal URL"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/hooks.py:0
+#: code:addons/pan_sign/wizards/pan_sign_send.py:0
+msgid "Date"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_log__pan_note
+msgid "Details"
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.pan_sign_send_form
+msgid "Discard"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_ir_attachment__display_name
+#: model:ir.model.fields,field_description:pan_sign.field_ir_http__display_name
+#: model:ir.model.fields,field_description:pan_sign.field_ir_rule__display_name
+#: model:ir.model.fields,field_description:pan_sign.field_ir_ui_menu__display_name
+#: model:ir.model.fields,field_description:pan_sign.field_mail_message__display_name
+#: model:ir.model.fields,field_description:pan_sign.field_mail_thread__display_name
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_mixin__display_name
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__display_name
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send_signer__display_name
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_tag__display_name
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__display_name
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_log__display_name
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__display_name
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template__display_name
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_generate__display_name
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_generate_signer__display_name
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_item__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__source
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_form_view
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_template_form_view
+msgid "Document"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_original_pdf
+msgid "Document as sent"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__name
+msgid "Document name"
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_signed
+msgid "Download the signed document"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_pan_sign_send__in_order
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request__pan_in_order
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_template__pan_in_order
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_template_generate__pan_in_order
+msgid ""
+"Each signer is asked once the one before has signed. Off: everyone at once."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/hooks.py:0
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send_signer__email
+msgid "Email"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_mail_thread
+msgid "Email Thread"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/hooks.py:0
+msgid "Employee"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_template__pan_user_ids
+msgid ""
+"Empty, here and in Only for groups: everyone who uses Sign. Filled: these "
+"people, the responsible and who may see all documents."
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_signed
+msgid "Everyone has signed. You also get the signed document by mail."
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_template_form_view
+msgid "Everyone who uses Sign"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields.selection,name:pan_sign.selection__sign_oca_request_log__action__pan_expired
+msgid "Expired"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+msgid "Expired: %s"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__upload
+msgid "File"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields.selection,name:pan_sign.selection__sign_oca_request_log__action__pan_saved
+msgid "Filled in"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-javascript
+#: code:addons/pan_sign/static/src/xml/sign_portal.xml:0
+msgid "From"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_sign_oca_template_generate
+msgid "Generate a signature request"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+msgid "Give every signer a role of their own."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_ir_http
+msgid "HTTP Routing"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__has_open
+msgid "Has Open"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_log__pan_hash
+msgid "Hash"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "How signers were identified"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields.selection,name:pan_sign.selection__pan_sign_send__placement__manual
+msgid "I place the fields myself, then send"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_ir_attachment__id
+#: model:ir.model.fields,field_description:pan_sign.field_ir_http__id
+#: model:ir.model.fields,field_description:pan_sign.field_ir_rule__id
+#: model:ir.model.fields,field_description:pan_sign.field_ir_ui_menu__id
+#: model:ir.model.fields,field_description:pan_sign.field_mail_message__id
+#: model:ir.model.fields,field_description:pan_sign.field_mail_thread__id
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_mixin__id
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__id
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send_signer__id
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_tag__id
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__id
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_log__id
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__id
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template__id
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_generate__id
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_generate_signer__id
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_item__id
+msgid "ID"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "IP"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__pan_identified_by
+msgid "Identified by"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields.selection,name:pan_sign.selection__sign_oca_request_log__action__pan_sent
+msgid "Invitation sent"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_signer.py:0
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_closed
+msgid "It is not your turn yet. You get a mail when it is."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_pan_sign_send__cancel_open
+msgid "It is still waiting for signatures. Its link stops working."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request__pan_signed_pdf
+msgid "Kept with the request. The copy on the record is for reading."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__write_uid
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send_signer__write_uid
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_tag__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__write_date
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send_signer__write_date
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_tag__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_last_sent
+msgid "Last sent"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_log__pan_latitude
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__latitude
+msgid "Latitude"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_sign_oca_request_log
+msgid "Log access and edition on requests"
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_page
+msgid "Logo"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_log__pan_longitude
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__longitude
+msgid "Longitude"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_imported
+msgid "Made in the Sign app used before"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request__pan_managed
+msgid ""
+"Mails go out on the source record, the signed PDF with its audit trail comes"
+" back on it."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_template__pan_user_id
+msgid "May change the template and its fields."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_ir_ui_menu
+msgid "Menu"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_mail_message
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__message
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_message
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template__pan_message
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_template_form_view
+msgid "Message"
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_template_search_view
+msgid "My Templates"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/hooks.py:0
+#: code:addons/pan_sign/wizards/pan_sign_send.py:0
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_tag__name
+msgid "Name"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/controllers/main.py:0
+msgid "Newest"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/controllers/main.py:0
+msgid "Newest request"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields.selection,name:pan_sign.selection__sign_oca_request__pan_printed__no
+msgid "No"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request__pan_valid_until
+msgid "Nobody can sign after this day, and the request is cancelled."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_pan_sign_send__valid_until
+msgid "Nobody can sign after this day."
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_form_view
+msgid "Nobody can sign this document any more. Cancel it?"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+msgid "Not asked to sign: %s"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__record_ref
+msgid "Object"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request__pan_file_hash
+msgid "Of the file the signers got, audit trail included."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/controllers/main.py:0
+msgid "Oldest"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/controllers/main.py:0
+msgid "Oldest request"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields.selection,name:pan_sign.selection__pan_sign_send__placement__page
+msgid "On a signature page added at the end"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template__pan_user_ids
+msgid "Only for"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template__pan_group_ids
+msgid "Only for groups"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_signer.py:0
+msgid "Only signing fills in a signature."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_signer.py:0
+msgid "Only the signer can do this."
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_closed
+msgid "Open the link in the last mail you got about this document."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__pan_sequence
+msgid "Order"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_original_hash
+msgid "Original document SHA-256"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__attachment_id
+msgid "PDF"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_can_edit
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template__pan_can_edit
+msgid "Pan Can Edit"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_data_hash
+msgid "Pan Data Hash"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_original_kept
+msgid "Pan Original Kept"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_printed
+msgid "Pan Printed"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_record_digest
+msgid "Pan Record Digest"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_replaces_open
+msgid "Pan Replaces Open"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_generate_signer__pan_sequence
+msgid "Pan Sequence"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__pan_signed_partner
+msgid "Pan Signed Partner"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/hooks.py:0
+msgid "Phone"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/wizards/pan_sign_send.py:0
+msgid "Pick the PDF to send."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/wizards/pan_sign_send.py:0
+msgid "Pick the report to send."
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_form_view
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_template_form_view
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_template_kanban_view
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_template_tree_view
+msgid "Place Fields"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+msgid "Place a field for %(names)s first."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+msgid "Place at least one field on the document first."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-javascript
+#: code:addons/pan_sign/static/src/xml/sign_portal.xml:0
+msgid "Please review and act on this document"
+msgstr ""
+
+#. module: pan_sign
+#: model:mail.template,subject:pan_sign.mail_template_sign_invite
+msgid "Please sign: {{ object.request_id.name }}"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__access_url
+msgid "Portal Access URL"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_posts_on_record
+msgid "Posts on the record"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields.selection,name:pan_sign.selection__pan_sign_send__source__report
+msgid "Print the record"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__pan_refuse_reason
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_refuse
+msgid "Reason"
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_form_view
+msgid "Record"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_ir_rule
+msgid "Record Rule"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-javascript
+#: code:addons/pan_sign/static/src/xml/sign_portal.xml:0
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_refuse
+msgid "Refuse"
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_refuse
+msgid "Refuse to sign"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields.selection,name:pan_sign.selection__sign_oca_request_log__action__pan_refused
+msgid "Refused"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_refusal
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_form_view
+msgid "Refused by"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__pan_refused_on
+msgid "Refused on"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_signer.py:0
+msgid "Refused: %s"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "Related record"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__reminder_days
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_reminder_days
+msgid "Remind every (days)"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields.selection,name:pan_sign.selection__sign_oca_request_log__action__pan_reminder
+msgid "Reminder sent"
+msgstr ""
+
+#. module: pan_sign
+#: model:mail.template,subject:pan_sign.mail_template_sign_reminder
+msgid "Reminder, please sign: {{ object.request_id.name }}"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_reminder_count
+msgid "Reminders sent"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__report_id
+msgid "Report"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "Request"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_item__required
+msgid "Required"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__res_id
+msgid "Res"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__res_model
+msgid "Res Model"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template__pan_user_id
+msgid "Responsible"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request__pan_data_hash
+msgid "SHA-256 of the document with the signatures it has so far."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__access_token
+msgid "Security Token"
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.pan_sign_send_form
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_template_generate_form_view
+msgid "Send"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.actions.act_window,name:pan_sign.pan_sign_send_document_action
+#: model:ir.ui.menu,name:pan_sign.pan_sign_send_document_menu
+msgid "Send a document"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_template.py:0
+msgid "Send for Signature"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_mixin.py:0
+#: model:ir.model,name:pan_sign.model_pan_sign_mixin
+#: model:ir.model,name:pan_sign.model_pan_sign_send
+#: model_terms:ir.ui.view,arch_db:pan_sign.pan_sign_send_form
+msgid "Send for signature"
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_form_view
+msgid "Send reminder"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+msgid "Send, sign or cancel a request to change its status."
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_form_view
+msgid "Sending"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request__pan_replaces_open
+msgid "Sending it cancels the earlier print of the record that is still open."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+msgid "Sent %(document)s for signature to %(signers)s."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "Sent by"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/wizards/pan_sign_send.py:0
+msgid "Sent for signature to %(names)s."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__pan_email
+msgid "Sent to"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_managed
+msgid "Sent with Sign Pro"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send_signer__sequence
+msgid "Sequence"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-javascript
+#: code:addons/pan_sign/static/src/xml/sign_portal.xml:0
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_template_generate_form_view
+msgid "Sign"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_sign_oca_template
+msgid "Sign Oca Template"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_sign_oca_template_item
+msgid "Sign Oca Template Item"
+msgstr ""
+
+#. module: pan_sign
+#: model:mail.template,name:pan_sign.mail_template_sign_invite
+msgid "Sign Pro: invitation to sign"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.actions.server,name:pan_sign.ir_cron_sign_reminders_ir_actions_server
+msgid "Sign Pro: remind unsigned signers"
+msgstr ""
+
+#. module: pan_sign
+#: model:mail.template,name:pan_sign.mail_template_sign_reminder
+msgid "Sign Pro: reminder"
+msgstr ""
+
+#. module: pan_sign
+#: model:mail.template,name:pan_sign.mail_template_sign_completed
+msgid "Sign Pro: signed by everyone"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_sign_oca_request
+msgid "Sign Request"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_sign_oca_request_signer
+msgid "Sign Request Value"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_pan_sign_tag
+msgid "Sign Tag"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/hooks.py:0
+#: code:addons/pan_sign/wizards/pan_sign_send.py:0
+msgid "Signature"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__signature_hash
+msgid "Signature Hash"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_sign_oca_template_generate_signer
+msgid "Signature request signers"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "Signature type"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_mixin.py:0
+#: code:addons/pan_sign/wizards/pan_sign_send.py:0
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_mixin__pan_sign_request_count
+msgid "Signatures"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/controllers/main.py:0
+msgid "Signed"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__signed_on
+msgid "Signed On"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "Signed by everyone: %s"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_file_hash
+msgid "Signed copy SHA-256"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_signed_attachment_id
+msgid "Signed document"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_signed_hash
+msgid "Signed document SHA-256"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_signed_pdf
+msgid "Signed document with audit trail"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "Signed on"
+msgstr ""
+
+#. module: pan_sign
+#: model:mail.template,subject:pan_sign.mail_template_sign_completed
+msgid "Signed: {{ object.request_id.name }}"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send_signer__partner_id
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_form_view
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_template_generate_form_view
+msgid "Signer"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/hooks.py:0
+#: code:addons/pan_sign/wizards/pan_sign_send.py:0
+msgid "Signer %s"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_pan_sign_send_signer
+msgid "Signer to invite"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__signer_ids
+msgid "Signers"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__in_order
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_in_order
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template__pan_in_order
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_generate__pan_in_order
+msgid "Signing order"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid ""
+"Simple electronic signature (eIDAS, Regulation (EU) No 910/2014, art. 3(10))"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.actions.act_window,name:pan_sign.pan_sign_tag_action
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_tag_ids
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template__pan_tag_ids
+#: model:ir.ui.menu,name:pan_sign.pan_sign_tag_menu
+msgid "Tags"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/hooks.py:0
+msgid "Text"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request_signer__pan_email
+msgid "The address the invitation went to."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-javascript
+#: code:addons/pan_sign/static/src/xml/sign_portal.xml:0
+msgid ""
+"The document cannot print the letters of your name. Type it in Latin, Greek "
+"or Cyrillic letters."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request__pan_original_pdf
+msgid "The document gets the signatures on it; this one stays as it went out."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/ir_attachment.py:0
+msgid "The document of a sent request can no longer change."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+msgid "The field %(name)s is too small. Make it larger."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request_log__pan_hash
+msgid "The hash the Sign app used before kept with this event."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid ""
+"The hashes are of the files kept in Odoo: the document as sent, and the "
+"signed document before this page was added."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request__pan_imported
+msgid ""
+"The log and the signed document were made there and came along as they were."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_log.py:0
+msgid "The log of a signature request cannot be changed."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request_signer__pan_signed_partner
+msgid ""
+"The number of the contact at signing. Merging contacts changes the signer."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/wizards/pan_sign_send.py:0
+msgid "The record is gone."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_signer.py:0
+msgid "The signers of a sent request can no longer change."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+msgid "There are fields for %(roles)s, but no such signer."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_signer.py:0
+msgid ""
+"These characters cannot be printed in the document: %(characters)s. Type the"
+" text in Latin, Greek or Cyrillic letters."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+msgid "These signers are archived contacts: %(names)s"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+#: code:addons/pan_sign/wizards/pan_sign_send.py:0
+msgid "These signers have no email address: %(names)s"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/wizards/pan_sign_send.py:0
+msgid "This Odoo cannot print PDFs. Upload the PDF instead."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pdf_pages.py:0
+msgid "This PDF already has a digital signature."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pdf_pages.py:0
+msgid "This PDF is damaged or has a password. Save it again without one."
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_closed
+msgid "This document can no longer be signed."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_mixin.py:0
+msgid "This document changed. Ask for a new one."
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_closed
+msgid "This document could be signed until"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/controllers/main.py:0
+msgid "This document does not exist."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+msgid "This document was changed after it was sent. Ask for a new one."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pdf_pages.py:0
+msgid "This file is not a PDF."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_signer.py:0
+msgid ""
+"This image is too large. Load one of at most %(bytes)s MB and %(pixels)s "
+"megapixels, or draw or type your signature."
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_closed
+msgid "This link does not work"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/controllers/main.py:0
+msgid ""
+"This link does not work any more, so nothing was signed. Open the link in "
+"the last mail you got about this document."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/controllers/main.py:0
+msgid "This link is not valid."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_signer.py:0
+msgid "This request could be signed until %s."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+#: code:addons/pan_sign/models/sign_oca_request_signer.py:0
+msgid "This request is closed."
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_signed
+msgid "This request was cancelled. The document is not signed by everyone."
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_form_view
+msgid ""
+"This request was made in the Sign app used before.\n"
+"                    <span invisible=\"state != '2_signed'\">The signed document and its certificate are in the attachments, as they were.</span>\n"
+"                    <span invisible=\"state != '1_draft'\">It was still waiting for signatures. Nothing was sent again: press Send to ask for them.</span>"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_signer.py:0
+msgid ""
+"This signature cannot be read. Draw it, type it or load a smaller image."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_signer.py:0
+msgid "This signature is empty. Draw or type it."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.constraint,message:pan_sign.constraint_pan_sign_tag_name_unique
+msgid "This tag exists already."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_signer.py:0
+msgid "This text does not fit in its field: %s"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/controllers/main.py:0
+msgid "To sign"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_log__uid
+msgid "Uid"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request__pan_reminder_days
+msgid ""
+"Unsigned signers get the invitation again after this many days. 0 turns "
+"reminders off."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__upload_name
+msgid "Upload Name"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields.selection,name:pan_sign.selection__pan_sign_send__source__upload
+msgid "Upload a PDF"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/wizards/pan_sign_send.py:0
+msgid "Upload the PDF to send."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template__pan_valid_days
+msgid "Valid for (days)"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__valid_until
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_valid_until
+msgid "Valid until"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0
+msgid "Valid until is in the past."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "What"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request__pan_record_digest
+msgid "What the record said when it was printed for this request."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request_signer__pan_identified_by
+msgid "What the signer showed next to the link, such as a code by SMS."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "When"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__placement
+msgid "Where to sign"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request__pan_printed
+msgid ""
+"Whether the document is a print of the record. Empty: made before this was "
+"kept."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request__pan_posts_on_record
+msgid ""
+"Whether the sender may post on the record. If not, the messages and the "
+"signed PDF stay on this request."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "Who"
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_form_view
+msgid ""
+"Whoever sent this may not post on the record. The messages and the signed "
+"document are here."
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send_signer__wizard_id
+msgid "Wizard"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields.selection,name:pan_sign.selection__sign_oca_request__pan_printed__yes
+msgid "Yes"
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_signed
+msgid "You get the signed document by mail once everyone has signed."
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_closed
+msgid "You refused to sign this document."
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_signed
+msgid "You signed"
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_closed
+msgid "has been told."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_mixin.py:0
+msgid "id"
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_closed
+msgid "if you still want to sign."
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_kanban_view
+msgid "signed"
+msgstr ""

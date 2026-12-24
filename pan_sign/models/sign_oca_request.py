@@ -10,7 +10,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.http import request as http_request
 from odoo.tools import email_normalize_all
 
-from . import pdf_pages
+from . import languages, pdf_pages
 
 _logger = logging.getLogger(__name__)
 
@@ -356,6 +356,26 @@ class SignOcaRequest(models.Model):
         user = self.env["res.users"].browse(http_request.session.uid or [])
         return user or self.env.ref("base.public_user")
 
+    # -- in whose words ----------------------------------------------------
+
+    def _pan_for_sender(self):
+        """For what the sender reads: a signer or the cron makes it happen."""
+        self.ensure_one()
+        user = self.sudo().user_id
+        return self.with_context(
+            lang=languages.reads(self.env, user.partner_id, self.sudo().company_id)
+        )
+
+    def _pan_for_everyone(self):
+        """For what is in the signed document."""
+        self.ensure_one()
+        request = self.sudo()
+        return self.with_context(
+            lang=languages.shared(
+                self.env, request.signer_ids.partner_id, request.company_id
+            )
+        )
+
     def _pan_cancel_for(self, record, reason):
         """Its record is cancelled or gone, by a user or by a customer in the portal."""
         self.ensure_one()
@@ -506,9 +526,10 @@ class SignOcaRequest(models.Model):
         lost = signers.filtered(lambda s: not s._pan_has_address())
         if lost:
             names = ", ".join(lost.sudo().mapped("partner_id.display_name"))
+            _ = self._pan_for_sender().env._
             self._pan_tell_sender(
-                self.env._("Not asked to sign: %s", names),
-                self.env._(
+                _("Not asked to sign: %s", names),
+                _(
                     "%(names)s cannot be mailed about %(document)s: the contact is archived or has no email address.",
                     names=names,
                     document=self.name,
@@ -669,6 +690,8 @@ class SignOcaRequest(models.Model):
             record._pan_invite(
                 signers, "pan_sign.mail_template_sign_invite", "pan_sent"
             )
+            if source and hasattr(source, "_pan_sign_sent"):
+                source._pan_sign_sent(record)
             thread = record._pan_thread()
             if source and hasattr(thread, "message_post"):
                 thread.message_post(
@@ -734,9 +757,10 @@ class SignOcaRequest(models.Model):
         if self._pan_is_expired():
             self.state = "3_cancel"
             self._set_action_log("pan_expired")
+            _ = self._pan_for_sender().env._
             self._pan_tell_sender(
-                self.env._("Expired: %s", self.name),
-                self.env._(
+                _("Expired: %s", self.name),
+                _(
                     "%(document)s was not signed by everyone in time.",
                     document=self.name,
                 ),

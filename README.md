@@ -33,6 +33,10 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
   Also a Send reminder button. When the signer's address changed since the
   last mail, the reminder has a new link and the earlier one stops working. A
   signer who still had that page open is told so when they press Sign.
+- **Dutch.** All words of this app, and those of `sign_oca` on its screens. The mail and the
+  page of a signer are in the language of that signer, what the sender hears in that of the
+  sender. The signature page and the audit trail are in the language all signers share, or
+  else in that of the company. A mail text you changed yourself stays when the Dutch comes in.
 - **A plain signer page.** It names the document, who asked and who is
   signing. After signing, the same link downloads the signed PDF.
 - **Refuse.** A signer who does not agree says so on that page, with a
@@ -45,11 +49,15 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
   places the fields; only the responsible (or a Sign manager) changes one. A
   template can be for some people or groups only, and carries tags, a message
   and for how many days a request made from it is valid.
+- **A quotation that is out.** Sending the printed quotation makes it Quotation Sent, and the
+  form says "Waiting for signature since", with who has to sign. A quotation that was sent
+  before 19.0.1.2.0 of `pan_sign_sale` keeps its state, and says it as well. As after
+  Odoo's own Send, it has to be cancelled before it can be deleted.
 - **A quotation that changes.** When the lines, prices, customer or terms change after
   sending, the quotation says so and the document that is out can no longer be signed:
   the link tells the customer to ask for a new one. That goes for filling in the customer
   reference or the delivery date after sending as well. Printing and sending it again cancels
-  the earlier request, and so do cancelling and deleting the quotation. Another document
+  the earlier request, and so does cancelling the quotation. Another document
   sent from the quotation leaves its request open. Once the order is confirmed there are
   no more reminders; a request for the same quotation can still be signed. When it was
   signed at another total than it is confirmed at, a note on the order says so.

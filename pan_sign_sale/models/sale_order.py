@@ -39,6 +39,12 @@ class SaleOrder(models.Model):
     _inherit = ["sale.order", "pan.sign.mixin"]
 
     pan_sign_outdated = fields.Boolean(compute="_compute_pan_sign_outdated")
+    pan_sign_waiting_since = fields.Date(
+        string="Waiting for signature since", compute="_compute_pan_sign_waiting"
+    )
+    pan_sign_waiting_for = fields.Char(
+        string="Waiting for", compute="_compute_pan_sign_waiting"
+    )
 
     def _pan_sign_default_report(self):
         quotation = self.env.ref(
@@ -147,6 +153,41 @@ class SaleOrder(models.Model):
                 and order._pan_sign_changed(last.pan_record_digest)
             )
 
+    @api.depends("state")
+    @api.depends_context("tz")
+    def _compute_pan_sign_waiting(self):
+        """The print of the quotation that is out: since when, and who has to sign."""
+        for order in self:
+            waiting = order.sudo()._pan_sign_requests() if order.id else []
+            waiting = (
+                waiting
+                and waiting.filtered(
+                    lambda r: r.state == "0_sent" and r.pan_printed == "yes"
+                ).sorted("id")[-1:]
+            )
+            if not waiting or order.state not in ("draft", "sent"):
+                order.pan_sign_waiting_since = order.pan_sign_waiting_for = False
+                continue
+            # Not the last time it was mailed, which a reminder moves.
+            sent = order.env["sign.oca.request.log"].sudo()
+            sent = sent.search(
+                [("request_id", "=", waiting.id), ("action", "=", "validate")], limit=1
+            )
+            since = sent.date or waiting.pan_last_sent or waiting.create_date
+            order.pan_sign_waiting_since = fields.Date.context_today(order, since)
+            order.pan_sign_waiting_for = ", ".join(
+                waiting._pan_unsigned().mapped("partner_id.name")
+            )
+
+    def _pan_sign_sent(self, request):
+        """The customer has the quotation, as after Odoo's own Send."""
+        if (
+            request.sudo().pan_printed == "yes"
+            and self.state == "draft"
+            and self.has_access("write")
+        ):
+            self.action_quotation_sent()
+
     def _action_confirm(self):
         result = super()._action_confirm()
         for order in self:
@@ -160,7 +201,7 @@ class SaleOrder(models.Model):
         self.ensure_one()
         digits = self.currency_id.decimal_places
         self.sudo().message_post(
-            body=self.env._(
+            body=self._pan_sign_for_sender().env._(
                 "Confirmed at %(total)s. The signed document is of an earlier version.",
                 total=formatLang(self.env, self.amount_total, digits=digits),
             ),
@@ -171,7 +212,8 @@ class SaleOrder(models.Model):
     def _action_cancel(self):
         result = super()._action_cancel()
         for order in self:
+            words = order._pan_sign_for_sender().env
             order._pan_sign_cancel_open(
-                self.env._("%(record)s was cancelled.", record=order.display_name)
+                words._("%(record)s was cancelled.", record=order.display_name)
             )
         return result

@@ -5,10 +5,6 @@ from odoo.tools.pdf import merge_pdf
 
 from . import pdf_pages
 
-SIGNATURE_TYPE = (
-    "Simple electronic signature (eIDAS, Regulation (EU) No 910/2014, art. 3(10))"
-)
-
 
 class SignOcaRequest(models.Model):
     """What happens once everyone has signed."""
@@ -16,7 +12,7 @@ class SignOcaRequest(models.Model):
     _inherit = "sign.oca.request"
 
     def _pan_audit_trail_pdf(self):
-        self.ensure_one()
+        self = self._pan_for_everyone()
         _ = self.env._
         logs = (
             self.env["sign.oca.request.log"]
@@ -39,7 +35,12 @@ class SignOcaRequest(models.Model):
             (_("Completed"), utc(self.pan_completed_on)),
             (_("Original document SHA-256"), self.pan_original_hash or ""),
             (_("Signed document SHA-256"), self.pan_signed_hash or ""),
-            (_("Signature type"), SIGNATURE_TYPE),
+            (
+                _("Signature type"),
+                _(
+                    "Simple electronic signature (eIDAS, Regulation (EU) No 910/2014, art. 3(10))"
+                ),
+            ),
             (
                 _("How signers were identified"),
                 _(
@@ -95,7 +96,7 @@ class SignOcaRequest(models.Model):
         self.ensure_one()
         if self.state != "2_signed" or self.pan_completed_on:
             return
-        _ = self.env._
+        _ = self._pan_for_sender().env._
         signed_pdf = self._pan_document()
         self.sudo().write(
             {
@@ -139,7 +140,8 @@ class SignOcaRequest(models.Model):
 
     def _pan_signed_name(self):
         name = self.name[:-4] if self.name.lower().endswith(".pdf") else self.name
-        return self.env._("%(document)s (signed).pdf", document=name)
+        words = self._pan_for_everyone().env
+        return words._("%(document)s (signed).pdf", document=name)
 
     def _pan_download(self):
         """The file to hand out: with its audit trail once everyone has signed."""

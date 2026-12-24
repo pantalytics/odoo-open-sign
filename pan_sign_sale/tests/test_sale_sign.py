@@ -4,6 +4,9 @@ import json
 from datetime import timedelta
 from unittest.mock import patch
 
+from freezegun import freeze_time
+from lxml import etree
+
 from odoo import fields, http
 from odoo.addons.pan_sign.tests.common import sample_pdf, signature_png
 from odoo.exceptions import UserError
@@ -97,6 +100,61 @@ class TestSaleSign(SaleSignCase, TransactionCase):
         view = self.order.action_pan_sign_view()
         self.assertEqual(view["res_id"], request.id)
 
+    def waiting(self):
+        self.env.flush_all()
+        self.env.invalidate_all()
+        return self.order.pan_sign_waiting_since
+
+    def test_a_sent_quotation_says_so(self):
+        self.assertFalse(self.waiting())
+        with freeze_time("2026-03-02 10:00:00"):
+            request = self.send()
+        self.assertEqual(self.order.state, "sent")
+        self.assertEqual(str(self.waiting()), "2026-03-02")
+        self.assertEqual(self.order.pan_sign_waiting_for, "Quote Customer")
+        request.action_pan_remind()
+        self.assertEqual(str(self.waiting()), "2026-03-02", "a reminder moved it")
+        self.fill_in(request)
+        self.assertEqual(request.state, "2_signed")
+        self.assertFalse(self.waiting())
+
+    def test_waiting_ends_with_the_request(self):
+        request = self.send()
+        self.assertTrue(self.waiting())
+        request.cancel()
+        self.assertFalse(self.waiting())
+        self.assertEqual(self.order.state, "sent", "the customer did get it")
+
+    def test_another_document_is_not_the_quotation(self):
+        """A drawing or terms, sent from the order: the quotation itself is not out."""
+        attachment = self.env["ir.attachment"].create(
+            {
+                "name": "terms.pdf",
+                "raw": sample_pdf(),
+                "mimetype": "application/pdf",
+                "res_model": "sale.order",
+                "res_id": self.order.id,
+            }
+        )
+        self.send(source="attachment", attachment_id=attachment.id)
+        self.assertEqual(self.order.state, "draft")
+        self.assertFalse(self.waiting())
+
+    def test_a_confirmed_order_stays_confirmed(self):
+        self.order.action_confirm()
+        self.send()
+        self.assertEqual(self.order.state, "sale")
+
+    def test_send_is_not_the_loud_button_while_waiting(self):
+        """Also for what was sent before this, which is still a draft."""
+        arch = self.env["sale.order"].get_view(
+            self.env.ref("sale.view_order_form").id, "form"
+        )["arch"]
+        button = etree.fromstring(arch).find(".//button[@id='quotation_send_primary']")
+        self.assertEqual(
+            button.get("invisible"), "(state != 'draft') or (pan_sign_waiting_since)"
+        )
+
     def test_a_quotation_that_changed(self):
         first = self.send()
         self.assertFalse(self.order.pan_sign_outdated)
@@ -116,6 +174,9 @@ class TestSaleSign(SaleSignCase, TransactionCase):
 
     def test_a_deleted_quotation_is_not_signed(self):
         request = self.send()
+        # Odoo wants a quotation that was sent to be cancelled first. This one was made
+        # a draft again.
+        self.order.state = "draft"
         self.order.unlink()
         self.assertEqual(request.state, "3_cancel")
 

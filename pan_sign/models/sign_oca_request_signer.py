@@ -8,7 +8,7 @@ from reportlab.platypus import Paragraph
 
 from odoo import api, fields, models
 from odoo.addons.sign_oca.models import sign_oca_request
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.orm.models import NO_ACCESS
 from odoo.tools import format_date
 
@@ -206,8 +206,9 @@ class SignOcaRequestSigner(models.Model):
         signer = signer.with_context(
             pan_sheets=pdf_pages.sheets(request._pan_document())
         )
+        items = signer._pan_clean_items(items)
         result = super(SignOcaRequestSigner, signer).action_sign(
-            signer._pan_clean_items(items),
+            items,
             access_token=access_token,
             latitude=latitude,
             longitude=longitude,
@@ -233,15 +234,23 @@ class SignOcaRequestSigner(models.Model):
         )
         self.request_id.state = "3_cancel"
         self._set_action_log("pan_refused", access_token=access_token)
+        _ = self.request_id._pan_for_sender().env._
         self.request_id._pan_tell_sender(
-            self.env._("Refused: %s", self.request_id.name),
-            self.env._(
+            _("Refused: %s", self.request_id.name),
+            _(
                 "%(signer)s refused to sign %(document)s.",
                 signer=self.partner_id.name,
                 document=self.request_id.name,
             ),
             self.pan_refuse_reason,
         )
+
+    def _check_signable(self, item):
+        """The same check, in the language of the signer."""
+        if item["required"] and not item["value"]:
+            raise ValidationError(
+                self.env._("%(name)s is not filled in.", name=item["name"])
+            )
 
     def _pan_clean_items(self, items):
         """Take only the values from the browser; where a field sits stays ours.
