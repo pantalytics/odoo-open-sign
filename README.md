@@ -33,6 +33,8 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
   Also a Send reminder button. When the signer's address changed since the
   last mail, the reminder has a new link and the earlier one stops working. A
   signer who still had that page open is told so when they press Sign.
+- **A mail that did not arrive.** When a mail fails or bounces, also later in the mail
+  queue, the request names the signer and the reason. Send again invites only them.
 - **Dutch.** All words of this app, and those of `sign_oca` on its screens. The mail and the
   page of a signer are in the language of that signer, what the sender hears in that of the
   sender. The signature page and the audit trail are in the language all signers share, or

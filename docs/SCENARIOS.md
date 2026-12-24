@@ -110,6 +110,9 @@ script here, `✗` was not run, with the reason.
 | R06 | Cron | Past the last day | Cancelled, the sender is told | unit |
 | R07 | Sender in Auckland | Valid until today | Until the end of that day there | unit |
 | R08 | Cron | Killed half way | All of that run is undone; the next run mails everybody once | unit |
+| R09 | Sender | The mail server does not answer when sending, or later when the mail queue runs; a mail bounces | The request says per signer that the mail did not arrive and why, the card says so too | unit; the first by hand on 2026-12-24 |
+| R10 | Sender | Presses Send again once mail works | Only who did not get the mail is asked, the failed mail is not sent any more, it is not counted as a reminder | unit; by hand on 2026-12-24 |
+| R11 | Sender | An open request from before 19.0.1.6.1 whose mail failed | The same | unit; by hand from 19.0.1.6.0 on 2026-12-24 |
 
 ## The document
 

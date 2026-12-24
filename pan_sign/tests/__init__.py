@@ -2,6 +2,7 @@ from . import (
     test_dutch,
     test_evidence,
     test_links,
+    test_mail_problem,
     test_order,
     test_pages,
     test_refuse,

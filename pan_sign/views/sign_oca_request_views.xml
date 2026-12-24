@@ -51,6 +51,18 @@
                 <div class="alert alert-warning mb-0" role="status" invisible="not pan_refusal">
                     Refused by <field name="pan_refusal" class="d-inline" />
                 </div>
+                <div class="alert alert-warning mb-0" role="alert" invisible="not pan_mail_problem">
+                    The mail to these signers did not arrive:
+                    <field name="pan_mail_problem" />
+                    <button
+                        name="action_pan_send_again"
+                        type="object"
+                        class="btn btn-secondary btn-sm mt-1"
+                        string="Send again"
+                        invisible="not pan_can_edit or not pan_managed"
+                        groups="sign_oca.sign_oca_group_user"
+                    />
+                </div>
             </xpath>
             <xpath expr="//field[@name='record_ref']" position="attributes">
                 <attribute name="string">Record</attribute>
@@ -116,6 +128,7 @@
                         decoration-danger="state == '3_cancel'"
                     />
                     <span class="text-muted small"><field name="signed_count" />/<field name="signer_count" /> signed</span>
+                    <span class="text-danger small" invisible="not pan_mail_problem">Mail did not arrive</span>
                 </div>
             </xpath>
         </field>

@@ -582,6 +582,11 @@ msgid "Last Updated on"
 msgstr ""
 
 #. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__pan_last_mail_id
+msgid "Last mail"
+msgstr ""
+
+#. module: pan_sign
 #: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_last_sent
 msgid "Last sent"
 msgstr ""
@@ -611,6 +616,13 @@ msgstr ""
 #. module: pan_sign
 #: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_imported
 msgid "Made in the Sign app used before"
+msgstr ""
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_mail_problem
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__pan_mail_problem
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_kanban_view
+msgid "Mail did not arrive"
 msgstr ""
 
 #. module: pan_sign
@@ -997,6 +1009,11 @@ msgid "Send a document"
 msgstr ""
 
 #. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_form_view
+msgid "Send again"
+msgstr ""
+
+#. module: pan_sign
 #. odoo-python
 #: code:addons/pan_sign/models/sign_oca_template.py:0
 msgid "Send for Signature"
@@ -1297,6 +1314,11 @@ msgid ""
 msgstr ""
 
 #. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request_signer__pan_last_mail_id
+msgid "The last one this signer got from us. Odoo keeps there how it went."
+msgstr ""
+
+#. module: pan_sign
 #: model:ir.model.fields,help:pan_sign.field_sign_oca_request__pan_imported
 msgid ""
 "The log and the signed document were made there and came along as they were."
@@ -1306,6 +1328,11 @@ msgstr ""
 #. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_log.py:0
 msgid "The log of a signature request cannot be changed."
+msgstr ""
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_form_view
+msgid "The mail to these signers did not arrive:"
 msgstr ""
 
 #. module: pan_sign

@@ -175,6 +175,11 @@ class SignOcaRequest(models.Model):
     pan_can_edit = fields.Boolean(compute="_compute_pan_can_edit")
     pan_refusal = fields.Char(compute="_compute_pan_refusal", string="Refused by")
     pan_altered = fields.Char(compute="_compute_pan_altered", string="Altered")
+    pan_mail_problem = fields.Text(
+        compute="_compute_pan_mail_problem",
+        compute_sudo=True,
+        string="Mail did not arrive",
+    )
 
     @api.depends_context("uid")
     @api.depends("user_id")
@@ -188,6 +193,17 @@ class SignOcaRequest(models.Model):
             refused = record.sudo().signer_ids.filtered("pan_refused_on")[:1]
             parts = [refused.partner_id.name, refused.pan_refuse_reason]
             record.pan_refusal = ": ".join(p for p in parts if p) or False
+
+    @api.depends_context("lang")
+    @api.depends("signer_ids.pan_mail_problem")
+    def _compute_pan_mail_problem(self):
+        """A line for each signer whose last mail did not arrive."""
+        for record in self:
+            record.pan_mail_problem = "\n".join(
+                f"{signer.partner_id.name} ({signer.pan_email}): {signer.pan_mail_problem}"
+                for signer in record.signer_ids.sorted(lambda s: (s.pan_sequence, s.id))
+                if signer.pan_mail_problem
+            )
 
     @api.depends(
         "state",
@@ -507,6 +523,7 @@ class SignOcaRequest(models.Model):
             # sender can read, has one that opens for the signer only.
             if message:
                 message.with_context(pan_sign_invitation=False).body = message.body
+            signer.sudo().pan_last_mail_id = message
 
     def _pan_mail_text(self, signer, template):
         """From the mail template, or the document and its link when that was deleted."""
@@ -714,6 +731,27 @@ class SignOcaRequest(models.Model):
         self.check_access("write")
         for record in self.filtered(lambda r: r.pan_managed and r.state == "0_sent"):
             record._pan_remind()
+
+    def action_pan_send_again(self):
+        """Invite the signers once more whose last mail did not arrive."""
+        self.check_access("write")
+        for record in self.filtered(lambda r: r.pan_managed and r.state == "0_sent"):
+            failed = record.signer_ids.filtered("pan_mail_problem")
+            if not failed:
+                continue
+            if record._pan_is_expired():
+                raise UserError(self.env._("Valid until is in the past."))
+            if stopped := record._pan_stopped():
+                raise UserError(f"{record.name}: {stopped}")
+            # Or a retry of the mail queue later on asks them twice.
+            self.env["mail.mail"].sudo().search(
+                [
+                    ("mail_message_id", "in", failed.sudo().pan_last_mail_id.ids),
+                    ("state", "=", "exception"),
+                ]
+            ).cancel()
+            record._pan_invite(failed, "pan_sign.mail_template_sign_invite", "pan_sent")
+            record.sudo().pan_last_sent = fields.Datetime.now()
 
     def _pan_remind(self):
         self.ensure_one()
