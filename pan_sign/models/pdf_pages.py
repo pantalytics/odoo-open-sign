@@ -24,6 +24,7 @@ from odoo.tools.pdf import (
     ArrayObject,
     NameObject,
     PdfReader,
+    PdfWriter,
     generic,
 )
 
@@ -146,18 +147,18 @@ def sheets(pdf_bytes):
     return tuple(Sheet.of(page) for page in PdfReader(BytesIO(pdf_bytes)).pages)
 
 
+def at(node, key, kind):
+    """What is there, or nothing when that is empty, points nowhere or is something
+    else than it should be."""
+    try:
+        found = node[key].get_object()
+    except Exception:
+        return kind()
+    return found if isinstance(found, kind) else kind()
+
+
 def digitally_signed(reader):
     """Whether a signature field is filled in. Writing on the pages would undo it."""
-
-    def at(node, key, kind):
-        """What is there, or nothing when that is empty, points nowhere or is something
-        else than it should be."""
-        try:
-            found = node[key].get_object()
-        except Exception:
-            return kind()
-        return found if isinstance(found, kind) else kind()
-
     form = at(at(reader.trailer, "/Root", dict), "/AcroForm", dict)
     # Kids have the type and the value of their parent, unless they have their own.
     waiting = [(at(form, "/Fields", list), "", None)]
@@ -177,6 +178,47 @@ def digitally_signed(reader):
     return False
 
 
+def hides_layers(reader):
+    """Whether some layers are switched off. Only the pages go into the signed document,
+    not which layer is off, so what nobody saw at signing would be in it."""
+    layers = at(at(reader.trailer, "/Root", dict), "/OCProperties", dict)
+    default = at(layers, "/D", dict)
+    return bool(at(default, "/OFF", list)) or at(default, "/BaseState", str) == "/OFF"
+
+
+def is_adobe_form(reader):
+    """A form of Adobe LiveCycle: its only page says to open it in Adobe Reader."""
+    root = at(reader.trailer, "/Root", dict)
+    form = at(root, "/AcroForm", dict)
+    return "/XFA" in form and (
+        "/NeedsRendering" in root or not at(form, "/Fields", list)
+    )
+
+
+def check_writable(env, pdf_bytes, numbers):
+    """Put something on these pages, as signing does: a page can be fine to look at and
+    have content that cannot be read here, and then nobody could sign."""
+    buf = BytesIO()
+    can = canvas.Canvas(buf, pagesize=A4)
+    can.showPage()
+    can.save()
+    writer = PdfWriter()
+    try:
+        for number, page in enumerate(PdfReader(BytesIO(pdf_bytes)).pages, 1):
+            if number in numbers:
+                # Twice: the next field reads what the one before wrote.
+                page.mergePage(PdfReader(buf).pages[0])
+                page.mergePage(PdfReader(buf).pages[0])
+            writer.addPage(page)
+        writer.write(BytesIO())
+    except Exception as error:
+        raise UserError(
+            env._(
+                "Nothing can be written on this PDF. Print it to a new PDF, or sign on a page added at the end."
+            )
+        ) from error
+
+
 def checked_page_count(env, pdf_bytes):
     """The pages of a PDF that can be signed, or an error the sender can act on."""
     if pdf_bytes[:1024].find(b"%PDF-") < 0:
@@ -192,6 +234,14 @@ def checked_page_count(env, pdf_bytes):
         )
     if digitally_signed(reader):
         raise UserError(env._("This PDF already has a digital signature."))
+    if hides_layers(reader):
+        raise UserError(
+            env._("This PDF has layers that are switched off. Print it to a new PDF.")
+        )
+    if is_adobe_form(reader):
+        raise UserError(
+            env._("Only Adobe Reader can show this form. Print it to a new PDF there.")
+        )
     return pages
 
 
@@ -294,6 +344,12 @@ def audit_trail_page(heading, facts, signers, events, labels):
         _w, h = flowable.wrap(usable, height)
         if y - h < margin:
             y = new_page()
+        # Long addresses can make thirty rows higher than a page.
+        while y - h < margin and len(parts := flowable.split(usable, y - margin)) > 1:
+            _w, h = parts[0].wrap(usable, height)
+            parts[0].drawOn(can, margin, y - h)
+            y, flowable = new_page(), parts[1]
+            _w, h = flowable.wrap(usable, height)
         flowable.drawOn(can, margin, y - h)
         return y - h - 6 * mm
 
@@ -324,6 +380,7 @@ def audit_trail_page(heading, facts, signers, events, labels):
         event_table = Table(
             [header] + rows[start : start + 30],
             colWidths=[usable * f for f in (0.22, 0.2, 0.38, 0.2)],
+            repeatRows=1,
         )
         event_table.setStyle(style)
         y = draw(event_table, y)

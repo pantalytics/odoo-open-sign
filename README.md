@@ -103,6 +103,9 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
 
 - A PDF that already has a digital signature is refused: writing on it would undo that
   signature.
+- A PDF with layers that are switched off, or a form that only Adobe Reader can show, is
+  refused: the signed document would look different from what was signed. Print it to a new
+  PDF first.
 - No proof of identity by SMS or itsme.
 - No fields to choose from a list, no radio buttons, no stamp.
 - No public link that anyone can sign.

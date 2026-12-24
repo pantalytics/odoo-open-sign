@@ -652,6 +652,12 @@ msgid "Not asked to sign: %s"
 msgstr "Niet gevraagd om te tekenen: %s"
 
 #. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pdf_pages.py:0
+msgid "Nothing can be written on this PDF. Print it to a new PDF, or sign on a page added at the end."
+msgstr "Op deze PDF kan niets geschreven worden. Print hem naar een nieuwe PDF, of laat tekenen op een extra pagina achteraan."
+
+#. module: pan_sign
 #: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__record_ref
 msgid "Object"
 msgstr "Object"
@@ -677,6 +683,12 @@ msgstr "Oudste verzoek"
 #: model:ir.model.fields.selection,name:pan_sign.selection__pan_sign_send__placement__page
 msgid "On a signature page added at the end"
 msgstr "Op een extra pagina achteraan"
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pdf_pages.py:0
+msgid "Only Adobe Reader can show this form. Print it to a new PDF there."
+msgstr "Alleen Adobe Reader kan dit formulier tonen. Print het daar naar een nieuwe PDF."
 
 #. module: pan_sign
 #: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template__pan_user_ids
@@ -1301,6 +1313,12 @@ msgstr "Deze Odoo kan geen PDF maken. Upload de PDF zelf."
 #: code:addons/pan_sign/models/pdf_pages.py:0
 msgid "This PDF already has a digital signature."
 msgstr "Deze PDF heeft al een digitale handtekening."
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pdf_pages.py:0
+msgid "This PDF has layers that are switched off. Print it to a new PDF."
+msgstr "Deze PDF heeft lagen die uit staan. Print hem naar een nieuwe PDF."
 
 #. module: pan_sign
 #. odoo-python

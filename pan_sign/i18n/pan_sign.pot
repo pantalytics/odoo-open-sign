@@ -703,6 +703,12 @@ msgid "Not asked to sign: %s"
 msgstr ""
 
 #. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pdf_pages.py:0
+msgid "Nothing can be written on this PDF. Print it to a new PDF, or sign on a page added at the end."
+msgstr ""
+
+#. module: pan_sign
 #: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__record_ref
 msgid "Object"
 msgstr ""
@@ -727,6 +733,12 @@ msgstr ""
 #. module: pan_sign
 #: model:ir.model.fields.selection,name:pan_sign.selection__pan_sign_send__placement__page
 msgid "On a signature page added at the end"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pdf_pages.py:0
+msgid "Only Adobe Reader can show this form. Print it to a new PDF there."
 msgstr ""
 
 #. module: pan_sign
@@ -1390,6 +1402,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/pan_sign/models/pdf_pages.py:0
 msgid "This PDF already has a digital signature."
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pdf_pages.py:0
+msgid "This PDF has layers that are switched off. Print it to a new PDF."
 msgstr ""
 
 #. module: pan_sign

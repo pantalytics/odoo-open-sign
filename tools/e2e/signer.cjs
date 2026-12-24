@@ -418,6 +418,57 @@ const blue = (r, g, b) => b - Math.max(r, g) > 40;
             await heading(page).waitFor({timeout: 20000});
         })
     );
+    await report.scenario("S32", "The phone is turned before Next: one window, and it signs", () =>
+        visit(
+            async ({page, url, request}) => {
+                await open(page, url);
+                await page.waitForTimeout(1500);
+                await page.setViewportSize({width: 844, height: 390});
+                await page.waitForTimeout(2500);
+                await signFrame(page).locator(".o_sign_sign_item_navigator").tap();
+                await page.locator(".modal").first().waitFor();
+                await page.waitForTimeout(1000);
+                check((await page.locator(".modal").count()) === 1, "more than one window for one signature");
+                await page.locator(".modal .modal-footer .btn-primary").tap();
+                await page.setViewportSize({width: 390, height: 844});
+                await page.waitForTimeout(2500);
+                check((await signFrame(page).locator(".o_sign_oca_field img").count()) === 1, "the signature is gone");
+                await button(page).tap({timeout: 5000});
+                await heading(page).waitFor();
+                check((await state(request)) === "2_signed", "not signed");
+            },
+            {context: {viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true}}
+        )
+    );
+    await report.scenario("S33", "Reads 30 pages with a field on the first and the last: Next opens one window each time", () =>
+        visit(
+            async ({page, url: _none, request, signer}) => {
+                const [{id: field_id}] = await odoo.search("sign.oca.field", [["field_type", "=", "signature"]], ["id"], {limit: 1});
+                for (const number of [1, 30])
+                    await odoo.call("sign.oca.request", "add_item", [[request], {page: number, position_x: 10, position_y: 40, width: 25, height: 5, field_id, required: true}]);
+                await odoo.call("sign.oca.request", "action_send", [[request]]);
+                await open(page, await link(odoo, signer));
+                const viewer = page.frames()[1];
+                // Read it all, so that the viewer lets go of the first page, and go back.
+                for (const number of [...Array(30).keys()].map((n) => n + 1).concat(1)) {
+                    await viewer.evaluate((n) => (window.PDFViewerApplication.page = n), number);
+                    await page.waitForTimeout(150);
+                }
+                await page.waitForTimeout(2500);
+                const next = signFrame(page).locator(".o_sign_sign_item_navigator");
+                await next.click();
+                await page.locator(".modal").first().waitFor();
+                await page.waitForTimeout(1000);
+                check((await page.locator(".modal").count()) === 1, "more than one window for one signature");
+                await page.locator(".modal .modal-footer .btn-primary").click();
+                await page.waitForTimeout(500);
+                await next.click();
+                await button(page).click({timeout: 15000});
+                await heading(page).waitFor({timeout: 30000});
+            },
+            {options: {placement: "manual", pdf: makePdf(Array(30).fill({}))}}
+        )
+    );
     await browser.close();
     report.end();
 })().catch((error) => {

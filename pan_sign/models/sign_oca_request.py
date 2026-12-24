@@ -667,6 +667,9 @@ class SignOcaRequest(models.Model):
                         name=item["name"],
                     )
                 )
+        pdf_pages.check_writable(
+            self.env, pdf, {item["page"] for item in self.signatory_data.values()}
+        )
 
     def action_send(self, sign_now=False, message=""):
         self.check_access("write")

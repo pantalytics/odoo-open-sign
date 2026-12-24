@@ -37,6 +37,24 @@ patch(SignOcaPdfPortal.prototype, {
             }
         }
     },
+    /** pdf.js draws the first page again after the phone was turned, the zoom changed or
+        the signer was far down. sign_oca starts over then, and each start makes "Next"
+        open one more window. Only what is gone has to come back. */
+    postIframeFields() {
+        if (!this.navigator) {
+            return super.postIframeFields(...arguments);
+        }
+        const viewer = this.iframe.el.contentDocument;
+        const marker = viewer.createElement("div");
+        marker.className = "o_sign_oca_ready";
+        viewer.getElementsByClassName("page")[0].append(marker);
+        for (const item of Object.values(this.info.items)) {
+            const field = this.items[item.id];
+            if (!field || !field.isConnected) {
+                this.postIframeField(item);
+            }
+        }
+    },
     /** An error, such as a signature that cannot be read, leaves the button usable. */
     async _onClickSign(ev) {
         const button = ev.target;
