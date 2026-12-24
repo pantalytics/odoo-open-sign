@@ -186,4 +186,5 @@ script here, `✗` was not run, with the reason.
 | U02 | Administrator | Uninstalls and installs again | The log stays, sending works | by hand |
 | U03 | Administrator | Deleted or changed a mail template or role, then upgrades | Stays that way | unit |
 | U04 | admin and demo | Every menu of Sign and Sales, and one record in each | No error | by hand |
+| U07 | Administrator | Installs or upgrades, looks at the home screen | Sign has our icon of now, also where an older one of ours was; one they chose or uploaded stays | unit |
 | B12 | Sender | All screens above | No script errors | browser |

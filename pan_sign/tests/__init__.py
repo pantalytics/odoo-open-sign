@@ -3,6 +3,7 @@ from . import (
     test_evidence,
     test_links,
     test_mail_problem,
+    test_menu_icon,
     test_order,
     test_pages,
     test_refuse,
