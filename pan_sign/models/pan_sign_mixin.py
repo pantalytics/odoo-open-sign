@@ -1,5 +1,7 @@
 from odoo import api, fields, models
 
+from . import languages
+
 
 class PanSignMixin(models.AbstractModel):
     """Inherit this on any model to send its records for signature.
@@ -67,6 +69,17 @@ class PanSignMixin(models.AbstractModel):
         """Whether signers of an open request about this record still get reminders."""
         return True
 
+    def _pan_sign_sent(self, request):
+        """The record itself was sent for signature. A bridge module writes that down."""
+
+    def _pan_sign_for_sender(self):
+        """In the language of who sent it last, for what is noted for them here."""
+        self.ensure_one()
+        last = self.sudo()._pan_sign_requests().sorted("id")[-1:]
+        return self.with_context(
+            lang=languages.reads(self.env, last.user_id.partner_id, last.company_id)
+        )
+
     def _pan_sign_cancel_open(self, reason):
         """Nobody signs for a record that is cancelled or gone."""
         for record in self:
@@ -79,8 +92,9 @@ class PanSignMixin(models.AbstractModel):
     @api.ondelete(at_uninstall=False)
     def _unlink_pan_sign_cancel(self):
         for record in self:
+            words = record._pan_sign_for_sender().env
             record._pan_sign_cancel_open(
-                self.env._("%(record)s was deleted.", record=record.display_name)
+                words._("%(record)s was deleted.", record=record.display_name)
             )
 
     def action_pan_sign_send(self):

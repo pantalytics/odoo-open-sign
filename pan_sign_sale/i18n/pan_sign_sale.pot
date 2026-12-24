@@ -1,0 +1,97 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pan_sign_sale
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261215\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-24 01:54+0000\n"
+"PO-Revision-Date: 2026-12-24 01:54+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: pan_sign_sale
+#. odoo-python
+#: code:addons/pan_sign_sale/models/sale_order.py:0
+msgid "%(record)s was cancelled."
+msgstr ""
+
+#. module: pan_sign_sale
+#: model_terms:ir.ui.view,arch_db:pan_sign_sale.view_order_form
+msgid "<span>Waiting for signature since</span>"
+msgstr ""
+
+#. module: pan_sign_sale
+#. odoo-python
+#: code:addons/pan_sign_sale/models/sale_order.py:0
+msgid "Confirmed at %(total)s. The signed document is of an earlier version."
+msgstr ""
+
+#. module: pan_sign_sale
+#: model:ir.model.fields,field_description:pan_sign_sale.field_base_partner_merge_automatic_wizard__display_name
+#: model:ir.model.fields,field_description:pan_sign_sale.field_sale_order__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: pan_sign_sale
+#: model:ir.model.fields,field_description:pan_sign_sale.field_base_partner_merge_automatic_wizard__id
+#: model:ir.model.fields,field_description:pan_sign_sale.field_sale_order__id
+msgid "ID"
+msgstr ""
+
+#. module: pan_sign_sale
+#: model:ir.model,name:pan_sign_sale.model_base_partner_merge_automatic_wizard
+msgid "Merge Partner Wizard"
+msgstr ""
+
+#. module: pan_sign_sale
+#: model:ir.model.fields,field_description:pan_sign_sale.field_sale_order__pan_sign_outdated
+msgid "Pan Sign Outdated"
+msgstr ""
+
+#. module: pan_sign_sale
+#: model:ir.model,name:pan_sign_sale.model_sale_order
+msgid "Sales Order"
+msgstr ""
+
+#. module: pan_sign_sale
+#: model_terms:ir.ui.view,arch_db:pan_sign_sale.view_order_form
+msgid "Send again"
+msgstr ""
+
+#. module: pan_sign_sale
+#: model_terms:ir.ui.view,arch_db:pan_sign_sale.view_order_form
+msgid "Send for signature"
+msgstr ""
+
+#. module: pan_sign_sale
+#: model:ir.model.fields,field_description:pan_sign_sale.field_sale_order__pan_sign_request_count
+#: model_terms:ir.ui.view,arch_db:pan_sign_sale.view_order_form
+msgid "Signatures"
+msgstr ""
+
+#. module: pan_sign_sale
+#: model_terms:ir.ui.view,arch_db:pan_sign_sale.view_order_form
+msgid "This quotation changed after it was sent for signature."
+msgstr ""
+
+#. module: pan_sign_sale
+#. odoo-python
+#: code:addons/pan_sign_sale/models/sale_order.py:0
+msgid "This quotation changed. Ask for a new one."
+msgstr ""
+
+#. module: pan_sign_sale
+#: model:ir.model.fields,field_description:pan_sign_sale.field_sale_order__pan_sign_waiting_for
+msgid "Waiting for"
+msgstr ""
+
+#. module: pan_sign_sale
+#: model:ir.model.fields,field_description:pan_sign_sale.field_sale_order__pan_sign_waiting_since
+msgid "Waiting for signature since"
+msgstr ""

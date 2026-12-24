@@ -1,4 +1,5 @@
 from odoo import SUPERUSER_ID, http
+from odoo.addons.pan_sign.models import languages
 from odoo.addons.portal.controllers.portal import CustomerPortal
 from odoo.addons.sign_oca.controllers.main import PortalSign
 from odoo.exceptions import AccessError, MissingError, UserError
@@ -34,7 +35,16 @@ class PanSignPortal(CustomerPortal):
         token = signer.access_token
         if not token or not access_token or not consteq(token, access_token):
             raise AccessError(request.env._("This link is not valid."))
-        return signer
+        return self._pan_in_language_of(signer)
+
+    def _pan_in_language_of(self, signer):
+        """The page follows the mail with its link, whatever this browser was set to."""
+        lang = languages.reads(
+            signer.env, signer.partner_id, signer.request_id.company_id
+        )
+        request.update_context(lang=lang)
+        request.lang = request.env["res.lang"]._get_data(code=lang)
+        return signer.with_context(lang=lang)
 
     def _pan_signer(self, signer_id, access_token):
         try:
@@ -143,6 +153,28 @@ class PanPortalSign(PortalSign):
             ("request_id.state", "in", ("0_sent", "2_signed")),
             ("partner_id", "=", request.env.user.partner_id.id),
         ]
+
+    def _get_my_sign_requests_searchbar_filters(self):
+        filters = super()._get_my_sign_requests_searchbar_filters()
+        _ = request.env._
+        labels = {"all": _("All"), "sent": _("To sign"), "signed": _("Signed")}
+        for name in filters.keys() & labels.keys():
+            filters[name]["label"] = labels[name]
+        return filters
+
+    def _prepare_sign_portal_rendering_values(self, *args, **kwargs):
+        values = super()._prepare_sign_portal_rendering_values(*args, **kwargs)
+        _ = request.env._
+        labels = {
+            "state": _("Oldest request"),
+            "reverse_state": _("Newest request"),
+            "date": _("Newest"),
+            "reverse_date": _("Oldest"),
+        }
+        sortings = values["searchbar_sortings"]
+        for name in sortings.keys() & labels.keys():
+            sortings[name]["label"] = labels[name]
+        return values
 
     @http.route()
     def portal_download_signed(self, request_id, **kw):

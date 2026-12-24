@@ -2,6 +2,7 @@
 <odoo>
     <template id="portal_page">
         <t t-call="web.layout">
+            <t t-set="html_data" t-value="{'lang': (request.env.lang or 'en_US').replace('_', '-')}" />
             <t t-set="head">
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
                 <meta name="robots" content="noindex" />

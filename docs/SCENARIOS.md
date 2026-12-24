@@ -142,6 +142,10 @@ script here, `✗` was not run, with the reason.
 
 | Id | Who | What | Expected | Covered |
 |---|---|---|---|---|
+| Q16 | Sales | Sends the quotation for signature | Quotation Sent, Send no longer loud, "Waiting for signature since" and who; a reminder does not move the day | unit |
+| Q17 | Sales | Sends another PDF from the quotation | The quotation stays a quotation | unit |
+| Q18 | Sales | Uses Odoo in Dutch, with Dutch, English or both kinds of signers | Everyone reads their own language; the document is in the shared one, or the company's | unit, http |
+| Q19 | Sales | Upgrades with Dutch on and a mail text of their own | New Dutch, their own text stays | unit, by hand |
 | Q01 | Sales | Send for signature | The quotation is printed, the customer asked | unit |
 | B06 | Sales | Changes the price after sending | A warning, and the link says the quotation changed; Send again cancels the first link | browser |
 | S31 | Customer | Has the page open while the price changes | Told on Sign, nothing signed | browser |
