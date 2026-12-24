@@ -63,6 +63,20 @@ class SignOcaRequestSigner(models.Model):
         copy=False,
         help="The address the invitation went to.",
     )
+    pan_last_mail_id = fields.Many2one(
+        "mail.message",
+        string="Last mail",
+        copy=False,
+        index="btree_not_null",
+        ondelete="set null",
+        groups=NO_ACCESS,
+        help="The last one this signer got from us. Odoo keeps there how it went.",
+    )
+    pan_mail_problem = fields.Char(
+        string="Mail did not arrive",
+        compute="_compute_pan_mail_problem",
+        compute_sudo=True,
+    )
     pan_identified_by = fields.Char(
         string="Identified by",
         readonly=True,
@@ -76,6 +90,26 @@ class SignOcaRequestSigner(models.Model):
     )
     pan_refused_on = fields.Datetime(string="Refused on", readonly=True, copy=False)
     pan_refuse_reason = fields.Text(string="Reason", readonly=True, copy=False)
+
+    @api.depends_context("lang")
+    @api.depends(
+        "signed_on",
+        "request_id.state",
+        "pan_last_mail_id.notification_ids.notification_status",
+        "pan_last_mail_id.notification_ids.failure_type",
+    )
+    def _compute_pan_mail_problem(self):
+        """Why somebody who still has to sign did not get our last mail. Read where Odoo
+        keeps it: a mail fails after the request was saved, or bounces days later."""
+        for signer in self:
+            failed = self.env["mail.notification"]
+            if signer.request_id.state == "0_sent" and not signer.signed_on:
+                failed = signer.pan_last_mail_id.notification_ids.filtered(
+                    lambda n: n.notification_status in ("exception", "bounce")
+                )
+            signer.pan_mail_problem = (
+                failed[0].format_failure_reason() if failed else False
+            )
 
     # -- what a user may change ------------------------------------------
 

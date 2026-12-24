@@ -541,6 +541,11 @@ msgid "Last Updated on"
 msgstr "Laatst bijgewerkt op"
 
 #. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__pan_last_mail_id
+msgid "Last mail"
+msgstr "Laatste e-mail"
+
+#. module: pan_sign
 #: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_last_sent
 msgid "Last sent"
 msgstr "Laatst verstuurd"
@@ -569,6 +574,13 @@ msgstr "Lengtegraad"
 #: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_imported
 msgid "Made in the Sign app used before"
 msgstr "Gemaakt in de vorige Sign-app"
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_mail_problem
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__pan_mail_problem
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_kanban_view
+msgid "Mail did not arrive"
+msgstr "E-mail niet aangekomen"
 
 #. module: pan_sign
 #: model:ir.model.fields,help:pan_sign.field_sign_oca_request__pan_managed
@@ -935,6 +947,11 @@ msgid "Send a document"
 msgstr "Document versturen"
 
 #. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_form_view
+msgid "Send again"
+msgstr "Opnieuw versturen"
+
+#. module: pan_sign
 #. odoo-python
 #: code:addons/pan_sign/models/sign_oca_template.py:0
 msgid "Send for Signature"
@@ -1212,6 +1229,11 @@ msgid "The hashes are of the files kept in Odoo: the document as sent, and the s
 msgstr "De SHA-256-codes horen bij de bestanden in Odoo: het document zoals verstuurd, en het ondertekende document voordat deze pagina erbij kwam."
 
 #. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request_signer__pan_last_mail_id
+msgid "The last one this signer got from us. Odoo keeps there how it went."
+msgstr "De laatste die deze ondertekenaar van ons kreeg. Odoo houdt daar bij hoe het ging."
+
+#. module: pan_sign
 #: model:ir.model.fields,help:pan_sign.field_sign_oca_request__pan_imported
 msgid "The log and the signed document were made there and came along as they were."
 msgstr "Het logboek en het ondertekende document zijn daar gemaakt en ongewijzigd meegekomen."
@@ -1221,6 +1243,11 @@ msgstr "Het logboek en het ondertekende document zijn daar gemaakt en ongewijzig
 #: code:addons/pan_sign/models/sign_oca_request_log.py:0
 msgid "The log of a signature request cannot be changed."
 msgstr "Het logboek van een ondertekenverzoek kun je niet wijzigen."
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_form_view
+msgid "The mail to these signers did not arrive:"
+msgstr "De e-mail aan deze ondertekenaars is niet aangekomen:"
 
 #. module: pan_sign
 #: model:ir.model.fields,help:pan_sign.field_sign_oca_request_signer__pan_signed_partner

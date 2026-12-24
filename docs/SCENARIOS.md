@@ -110,6 +110,9 @@ script here, `✗` was not run, with the reason.
 | R06 | Cron | Past the last day | Cancelled, the sender is told | unit |
 | R07 | Sender in Auckland | Valid until today | Until the end of that day there | unit |
 | R08 | Cron | Killed half way | All of that run is undone; the next run mails everybody once | unit |
+| R09 | Sender | The mail server does not answer when sending, or later when the mail queue runs; a mail bounces | The request says per signer that the mail did not arrive and why, the card says so too | unit; the first by hand on 2026-12-24 |
+| R10 | Sender | Presses Send again once mail works | Only who did not get the mail is asked, the failed mail is not sent any more, it is not counted as a reminder | unit; by hand on 2026-12-24 |
+| R11 | Sender | An open request from before 19.0.1.6.1 whose mail failed | The same | unit; by hand from 19.0.1.6.0 on 2026-12-24 |
 
 ## The document
 
@@ -146,6 +149,7 @@ script here, `✗` was not run, with the reason.
 | Q17 | Sales | Sends another PDF from the quotation | The quotation stays a quotation | unit |
 | Q18 | Sales | Uses Odoo in Dutch, with Dutch, English or both kinds of signers | Everyone reads their own language; the document is in the shared one, or the company's | unit, http |
 | Q19 | Sales | Upgrades with Dutch on and a mail text of their own | New Dutch, their own text stays | unit, by hand |
+| Q20 | Sales, Customer | Uses sign_oca in Dutch next to an app with other Dutch for the same word | Our word, always | unit |
 | Q01 | Sales | Send for signature | The quotation is printed, the customer asked | unit |
 | B06 | Sales | Changes the price after sending | A warning, and the link says the quotation changed; Send again cancels the first link | browser |
 | S31 | Customer | Has the page open while the price changes | Told on Sign, nothing signed | browser |
@@ -183,4 +187,5 @@ script here, `✗` was not run, with the reason.
 | U02 | Administrator | Uninstalls and installs again | The log stays, sending works | by hand |
 | U03 | Administrator | Deleted or changed a mail template or role, then upgrades | Stays that way | unit |
 | U04 | admin and demo | Every menu of Sign and Sales, and one record in each | No error | by hand |
+| U07 | Administrator | Installs or upgrades, looks at the home screen | Sign has our icon of now, also where an older one of ours was; one they chose or uploaded stays | unit |
 | B12 | Sender | All screens above | No script errors | browser |
