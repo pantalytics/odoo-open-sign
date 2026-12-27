@@ -14,6 +14,7 @@ from odoo.orm.models import NO_ACCESS
 from odoo.tools import consteq
 
 from . import languages, pdf_pages
+from .mail_address import mail_address
 from .own_context import Own, own
 from .sign_oca_request import INVITE, one_by_one
 
@@ -597,7 +598,7 @@ class SignOcaRequestSigner(models.Model):
         self._pan_check_replaceable()
         partner.check_access("read")
         _ = self.env._
-        if not partner.active or not partner.email:
+        if not partner.active or not mail_address(partner.email):
             raise UserError(
                 _("%s is archived or has no email address.", partner.display_name)
             )
@@ -606,6 +607,8 @@ class SignOcaRequestSigner(models.Model):
         old_address = old.pan_email or old.partner_id.email or "-"
         if partner == old.partner_id and partner.email == old_address:
             raise UserError(_("This is the same signer at the same address."))
+        if old.pan_extra_auth:
+            old._pan_auth()
         new = old.create(
             {
                 "request_id": request.id,

@@ -179,6 +179,48 @@ const dark = (r, g, b) => r + g + b < 450;
         );
     }
 
+    await report.scenario("F12", "On a phone: a tap beside a small box, two options close together, a double tap, letters to read", () =>
+        visit({width: 390, height: 844}, async (page) => {
+            const request = await send(odoo, [signer], {placement: "manual"});
+            const [box, text] = await add(request, [
+                {position_x: 20, position_y: 30, width: 2, height: 1.4, field_id: types.check, required: false},
+                {position_x: 20, position_y: 40, width: 30, height: 2.5, field_id: types.text, required: false},
+            ]);
+            const pair = await add(request, [{position_x: 20, position_y: 20, width: 2, height: 1.4, field_id: types.pan_radio}]);
+            await odoo.call("sign.oca.request", "pan_update_items", [[request], {[pair[1].id]: {position_x: 20, position_y: 22.5, width: 2, height: 1.4}}]);
+            await add(request, [{...PLACES.signature, page: 1, field_id: types.signature}]);
+            await odoo.call("sign.oca.request", "action_send", [[request]]);
+            await open(page, await link(odoo, signer));
+            await page.waitForTimeout(800);
+            const input = (item) => signFrame(page).locator(`[data-field="${item.id}"] input`);
+            const middle = async (item) => {
+                const {x, y, width, height} = await input(item).boundingBox();
+                return [x + width / 2, y + height / 2, width];
+            };
+            const [x, y, wide] = await middle(box);
+            check(wide < 12, `the box is ${wide} wide, too large for this test`);
+            for (const [dx, dy, now] of [[11, 0, true], [-11, 0, false], [0, 11, true], [0, -11, false], [0, 14, false]]) {
+                await page.touchscreen.tap(x + dx, y + dy);
+                check((await input(box).isChecked()) === now, `a tap ${dx}, ${dy} beside it`);
+            }
+            const [first, second] = [await middle(pair[0]), await middle(pair[1])];
+            check(second[1] - first[1] < 24, "the options are not close together");
+            await page.touchscreen.tap(first[0] + 8, first[1] + 3);
+            check(await input(pair[0]).isChecked(), "not the nearest option");
+            await page.touchscreen.tap(second[0] + 8, second[1] - 3);
+            check((await input(pair[1]).isChecked()) && !(await input(pair[0]).isChecked()), "not the other option");
+            await page.touchscreen.tap(second[0], second[1]);
+            await page.touchscreen.tap(second[0], second[1]);
+            await page.waitForTimeout(700);
+            await page.touchscreen.tap(first[0], first[1]);
+            await page.touchscreen.tap(first[0], first[1]);
+            check(await input(pair[0]).isChecked(), "a double tap took the choice away");
+            const size = await input(text).evaluate((el) => parseFloat(el.ownerDocument.defaultView.getComputedStyle(el).fontSize));
+            check(size >= 11, `letters of ${size} px`);
+            await shot(page, "signer-small");
+        }, {hasTouch: true, isMobile: true})
+    );
+
     await report.scenario("F03", "Initials: made once, the next empty field takes them; the window goes on being about initials", () =>
         visit({width: 1280, height: 900}, async (page) => {
             const request = await send(odoo, [signer], {placement: "manual", pdf: makePdf([{}, {}, {}])});

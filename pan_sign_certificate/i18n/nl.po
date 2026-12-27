@@ -5,6 +5,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-27 08:16+0000\n"
 "Language: nl\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -14,8 +16,13 @@ msgstr ""
 #. module: pan_sign_certificate
 #. odoo-python
 #: code:addons/pan_sign_certificate/models/sign_oca_request.py:0
-msgid "%(document)s is signed by everyone, but has no digital seal. Ask your administrator to look at the certificate in the settings of Sign."
-msgstr "%(document)s is door iedereen ondertekend, maar heeft geen digitaal zegel. Vraag je beheerder om het certificaat na te kijken in de instellingen van Ondertekenen."
+msgid ""
+"%(document)s is signed by everyone, but has no digital seal. Ask your "
+"administrator to look at the certificate in the settings of Sign."
+msgstr ""
+"%(document)s is door iedereen ondertekend, maar heeft geen digitaal zegel. "
+"Vraag je beheerder om het certificaat na te kijken in de instellingen van "
+"Ondertekenen."
 
 #. module: pan_sign_certificate
 #: model_terms:ir.ui.view,arch_db:pan_sign_certificate.res_config_settings_view_form
@@ -28,7 +35,8 @@ msgid "Action"
 msgstr "Actie"
 
 #. module: pan_sign_certificate
-#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_company__pan_seal_certificate_id model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__pan_seal_certificate_id
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_company__pan_seal_certificate_id
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__pan_seal_certificate_id
 msgid "Certificate"
 msgstr "Certificaat"
 
@@ -44,7 +52,19 @@ msgstr "Configuratie-instellingen"
 
 #. module: pan_sign_certificate
 #. odoo-python
-#: code:addons/pan_sign_certificate/models/sign_oca_request.py:0 model:ir.model.fields,field_description:pan_sign_certificate.field_res_company__pan_seal model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__pan_seal
+#: code:addons/pan_sign_certificate/models/sign_oca_request.py:0
+msgid ""
+"Copy of pages %(pages)s, without the digital seal. The sealed document is "
+"%(document)s."
+msgstr ""
+"Kopie van pagina's %(pages)s, zonder het digitale zegel. Het verzegelde "
+"document is %(document)s."
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/sign_oca_request.py:0
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_company__pan_seal
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__pan_seal
 msgid "Digital seal"
 msgstr "Digitaal zegel"
 
@@ -52,20 +72,28 @@ msgstr "Digitaal zegel"
 #. odoo-python
 #: code:addons/pan_sign_certificate/models/sign_oca_request.py:0
 msgid "Digitally sealed by %(company)s on %(when)s UTC, certificate %(serial)s"
-msgstr "Digitaal verzegeld door %(company)s op %(when)s UTC, certificaat %(serial)s"
+msgstr ""
+"Digitaal verzegeld door %(company)s op %(when)s UTC, certificaat %(serial)s"
 
 #. module: pan_sign_certificate
-#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_company__display_name model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__display_name model:ir.model.fields,field_description:pan_sign_certificate.field_sign_oca_request__display_name model:ir.model.fields,field_description:pan_sign_certificate.field_sign_oca_request_log__display_name
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_company__display_name
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__display_name
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_sign_oca_request__display_name
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_sign_oca_request_log__display_name
 msgid "Display Name"
 msgstr "Weergavenaam"
 
 #. module: pan_sign_certificate
-#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_company__id model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__id model:ir.model.fields,field_description:pan_sign_certificate.field_sign_oca_request__id model:ir.model.fields,field_description:pan_sign_certificate.field_sign_oca_request_log__id
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_company__id
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__id
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_sign_oca_request__id
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_sign_oca_request_log__id
 msgid "ID"
 msgstr "ID"
 
 #. module: pan_sign_certificate
-#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_company__pan_seal_visible model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__pan_seal_visible
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_company__pan_seal_visible
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__pan_seal_visible
 msgid "Line on the first page"
 msgstr "Regel op de eerste pagina"
 
@@ -95,7 +123,9 @@ msgstr "Niet verzegeld: %s"
 #. odoo-python
 #: code:addons/pan_sign_certificate/models/res_company.py:0
 msgid "Only a certificate with an RSA or EC key can seal a document."
-msgstr "Alleen een certificaat met een RSA- of EC-sleutel kan een document verzegelen."
+msgstr ""
+"Alleen een certificaat met een RSA- of EC-sleutel kan een document "
+"verzegelen."
 
 #. module: pan_sign_certificate
 #: model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__pan_seal_problem
@@ -123,9 +153,14 @@ msgid "Sign Request"
 msgstr "Ondertekenverzoek"
 
 #. module: pan_sign_certificate
-#: model:ir.model.fields,help:pan_sign_certificate.field_res_company__pan_seal model:ir.model.fields,help:pan_sign_certificate.field_res_config_settings__pan_seal
-msgid "Signed documents get a signature of the certificate of this company, so every PDF reader shows it when somebody changes the file."
-msgstr "Ondertekende documenten krijgen een handtekening van het certificaat van dit bedrijf, zodat elke PDF-lezer laat zien of iemand het bestand wijzigt."
+#: model:ir.model.fields,help:pan_sign_certificate.field_res_company__pan_seal
+#: model:ir.model.fields,help:pan_sign_certificate.field_res_config_settings__pan_seal
+msgid ""
+"Signed documents get a signature of the certificate of this company, so "
+"every PDF reader shows it when somebody changes the file."
+msgstr ""
+"Ondertekende documenten krijgen een handtekening van het certificaat van dit "
+"bedrijf, zodat elke PDF-lezer laat zien of iemand het bestand wijzigt."
 
 #. module: pan_sign_certificate
 #. odoo-python
@@ -160,12 +195,20 @@ msgstr "Het certificaat is geldig vanaf %s."
 #. module: pan_sign_certificate
 #: model:ir.model.fields,help:pan_sign_certificate.field_sign_oca_request__pan_sealed_with
 msgid "The certificate of the company that sealed the signed document."
-msgstr "Het certificaat van het bedrijf waarmee het ondertekende document is verzegeld."
+msgstr ""
+"Het certificaat van het bedrijf waarmee het ondertekende document is "
+"verzegeld."
 
 #. module: pan_sign_certificate
 #: model:ir.model.fields,help:pan_sign_certificate.field_res_config_settings__pan_seal_date_end
 msgid "The date on which the certificate expires"
 msgstr "De datum waarop het certificaat verloopt"
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/res_company.py:0
+msgid "The private key is not the one of this certificate."
+msgstr "De privésleutel hoort niet bij dit certificaat."
 
 #. module: pan_sign_certificate
 #. odoo-python
@@ -193,22 +236,18 @@ msgstr "Dit certificaat is van een ander bedrijf."
 #. module: pan_sign_certificate
 #. odoo-python
 #: code:addons/pan_sign_certificate/models/sign_oca_request.py:0
-msgid "This file is sealed by %(company)s with the certificate %(certificate)s, valid until %(until)s UTC. A PDF reader shows whether it was changed since. The seal is of the company: it is not an advanced or qualified signature of a signer."
-msgstr "Dit bestand is verzegeld door %(company)s met het certificaat %(certificate)s, geldig tot %(until)s UTC. Een PDF-lezer laat zien of het daarna is gewijzigd. Het zegel is van het bedrijf: het is geen geavanceerde of gekwalificeerde handtekening van een ondertekenaar."
+msgid ""
+"This file is sealed by %(company)s with the certificate %(certificate)s, "
+"valid until %(until)s UTC. A PDF reader shows whether it was changed since. "
+"The seal is of the company: it is not an advanced or qualified signature of "
+"a signer."
+msgstr ""
+"Dit bestand is verzegeld door %(company)s met het certificaat "
+"%(certificate)s, geldig tot %(until)s UTC. Een PDF-lezer laat zien of het "
+"daarna is gewijzigd. Het zegel is van het bedrijf: het is geen geavanceerde "
+"of gekwalificeerde handtekening van een ondertekenaar."
 
 #. module: pan_sign_certificate
 #: model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__pan_seal_date_end
 msgid "Valid until"
 msgstr "Geldig tot"
-
-#. module: pan_sign_certificate
-#. odoo-python
-#: code:addons/pan_sign_certificate/models/sign_oca_request.py:0
-msgid "Copy of pages %(pages)s, without the digital seal. The sealed document is %(document)s."
-msgstr "Kopie van pagina's %(pages)s, zonder het digitale zegel. Het verzegelde document is %(document)s."
-
-#. module: pan_sign_certificate
-#. odoo-python
-#: code:addons/pan_sign_certificate/models/res_company.py:0
-msgid "The private key is not the one of this certificate."
-msgstr "De privésleutel hoort niet bij dit certificaat."

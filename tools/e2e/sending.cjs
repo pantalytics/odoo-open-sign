@@ -287,6 +287,51 @@ const {Odoo, Report, URL_BASE, check, chromium, download, fillSignature, link, m
             check((await odoo.search("sign.oca.template", [["name", "=", `${name} (copy)`]], ["item_ids"]))[0].item_ids.length === 2, "the fields did not come along");
         });
 
+        await report.scenario("E15", `The signers of a request, on a ${where}: name, status and buttons are in view`, async () => {
+            const people = [];
+            for (const name of ["Alexandra Vandenbroucke-Peeters", "Bo"]) people.push(await person(odoo, `${name} ${Date.now()}`));
+            const made = await send(odoo, people, {may_replace: true});
+            await openRequest(page, made);
+            const table = page.locator("[name=signer_ids]");
+            await table.scrollIntoViewIfNeeded();
+            await settled(page);
+            await shot(page, `signers-${width}`);
+            for (const what of ["[name=partner_id]", "[name=pan_status]", "button[name=action_pan_replace]"]) {
+                const box = await table.locator(`.o_data_row ${what}`).first().boundingBox();
+                check(box && box.x >= 0 && box.x + box.width <= width, `${what} is not in view`);
+            }
+            const steps = await page.locator(".o_statusbar_status button:visible").evaluateAll((all) =>
+                all.map((el) => [el.getBoundingClientRect().x, el.textContent.trim()]).sort((a, b) => a[0] - b[0]).map((step) => step[1])
+            );
+            if (width >= 500) check(steps.filter(Boolean).join() === "Draft,Sent,Signed", steps.join());
+        });
+
+        await report.scenario("L07", `Share link, on a ${where}: open after Create Link only`, async () => {
+            const id = await template(`Shared ${Date.now()}`);
+            const links = () => odoo.search("pan.sign.share", [["template_id", "=", id]], ["state"]);
+            const start = async () => {
+                await page.goto(`${URL_BASE}/odoo/sign.oca.template/${id}`);
+                await page.locator(".o_form_view").waitFor();
+                const button = page.locator("button[name=action_pan_share]:visible");
+                if (!(await button.count())) await page.locator(".o-form-buttonbox .o_button_more, .o_control_panel .o_button_more").first().click();
+                await button.first().click();
+                await modal.locator("[name=max_copies]").waitFor();
+                await settled(page);
+            };
+            await start();
+            await shot(page, `share-new-${width}`);
+            await modal.getByRole("button", {name: "Discard"}).click();
+            await modal.waitFor({state: "detached"});
+            check(!(await links()).length, "a link after Discard");
+            await start();
+            await modal.getByRole("button", {name: "Create Link"}).click();
+            await modal.locator("[name=url]").waitFor();
+            await settled(page);
+            await shot(page, `share-made-${width}`);
+            check((await modal.locator("[name=url]").innerText()).includes("/pan_sign/share/"), "no link");
+            check((await links()).length === 1, "not one link");
+        });
+
         await report.scenario("E08", `The settings, on a ${where}`, async () => {
             await page.goto(`${URL_BASE}/odoo/settings#sign_oca`);
             await page.locator(".o_form_view.o_xxl_form_view, .o_form_view").first().waitFor();
@@ -294,6 +339,7 @@ const {Odoo, Report, URL_BASE, check, chromium, download, fillSignature, link, m
             await page.locator(".settings_tab [data-key=sign_oca]").first().click();
             await page.locator("[name=pan_sign_terms] input").check();
             await page.locator("[name=pan_sign_terms_url] input").waitFor();
+            check(!(await page.locator("[name=sign_oca_send_sign_request_copy]").count()), "a setting that does nothing");
             await shot(page, `settings-${width}`);
         });
         await page.context().close();

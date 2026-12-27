@@ -772,9 +772,8 @@ class SignOcaRequest(models.Model):
             for signer in record.sudo().signer_ids:
                 signer._portal_ensure_token()
                 # What the role asks for cannot be left out by who sends.
-                signer.pan_extra_auth = (
-                    signer.pan_extra_auth or signer.role_id.pan_extra_auth
-                )
+                if not signer.pan_extra_auth:
+                    signer.pan_extra_auth = signer.role_id.pan_extra_auth
                 if signer.pan_extra_auth:
                     signer._pan_auth()._pan_prepare(signer)
             signers = asked = record._pan_unsigned()
@@ -856,6 +855,16 @@ class SignOcaRequest(models.Model):
                 "pan_last_sent": fields.Datetime.now(),
             }
         )
+
+    @api.model
+    def fields_get(self, allfields=None, attributes=None):
+        """A request is a draft before it is sent: sign_oca has them the other way
+        round, and the status bar follows that."""
+        result = super().fields_get(allfields, attributes)
+        states = result.get("state", {}).get("selection")
+        if states:
+            states.sort(key=lambda state: state[0] != "1_draft")
+        return result
 
     @api.model
     def _cron_pan_sign_reminders(self):

@@ -9,6 +9,46 @@ const check = elements.get("check");
 const text = elements.get("text");
 const signature = elements.get("signature");
 
+// A finger needs this many pixels around the middle of a box, however small it is printed.
+const REACH = 12;
+// The second tap of a double tap comes within this many milliseconds.
+const DOUBLE_TAP = 600;
+const NOT_BESIDE =
+    ".o_sign_oca_field, .o_sign_sign_item_navigator, .o_sign_sign_item_navline, a, button";
+
+/** A tap just beside a small box is for that box. What is under the finger itself comes
+    first, and of two boxes the nearest one. */
+function reachable(input, page) {
+    input.classList.add("o_pan_reach");
+    if (page.panReach) {
+        return;
+    }
+    page.panReach = true;
+    page.addEventListener("click", (ev) => {
+        if (!ev.isTrusted || ev.target.closest(NOT_BESIDE)) {
+            return;
+        }
+        let nearest = null;
+        let least = Infinity;
+        for (const box of page.querySelectorAll(".o_pan_reach")) {
+            const {left, top, width, height} = box.getBoundingClientRect();
+            const x = Math.abs(ev.clientX - left - width / 2);
+            const y = Math.abs(ev.clientY - top - height / 2);
+            const inside =
+                x <= Math.max(width / 2, REACH) && y <= Math.max(height / 2, REACH);
+            if (inside && Math.hypot(x, y) < least) {
+                nearest = box;
+                least = Math.hypot(x, y);
+            }
+        }
+        if (nearest) {
+            nearest.panByHand = true;
+            nearest.click();
+            nearest.panByHand = false;
+        }
+    });
+}
+
 /** Tab goes from field to field, also when the next one is on another page. */
 function tabToNext(parent, item, input) {
     input.addEventListener("keydown", (ev) => {
@@ -95,12 +135,19 @@ elements.add("pan_selection", {
 
 elements.add("pan_radio", {
     ...field,
-    /** One of the buttons of a choice; again on the same one takes it back. */
+    /** One of the buttons of a choice; again on the same one takes it back, when the
+        choice may be left out and it is not the second tap of a double tap. */
     generate(parent, item, signatureItem) {
         const input = renderToElement("pan_sign.field_radio", {item});
         input.checked = Boolean(item.value);
+        let chosenAt = 0;
         input.addEventListener("click", () => {
+            if (item.value && (item.required || Date.now() - chosenAt < DOUBLE_TAP)) {
+                input.checked = true;
+                return;
+            }
             const chosen = !item.value;
+            chosenAt = Date.now();
             for (const other of Object.values(parent.info.items)) {
                 if (
                     other.field_type === "pan_radio" &&
@@ -119,6 +166,7 @@ elements.add("pan_radio", {
             }
         });
         signatureItem[0].addEventListener("focus_signature", () => input.focus());
+        reachable(input, signatureItem[0].ownerDocument);
         tabToNext(parent, item, input);
         return input;
     },
@@ -178,12 +226,13 @@ elements.add(
         generate(parent, item, signatureItem) {
             const input = check.generate.call(this, parent, item, signatureItem);
             const byHand = (ev) => {
-                if (!ev.isTrusted) {
+                if (!ev.isTrusted && !input.panByHand) {
                     ev.stopImmediatePropagation();
                     input.checked = Boolean(item.value);
                 }
             };
             input.addEventListener("change", byHand, true);
+            reachable(input, signatureItem[0].ownerDocument);
             return input;
         },
     },

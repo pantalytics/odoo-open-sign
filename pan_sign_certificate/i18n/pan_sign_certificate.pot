@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261223\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 06:14+0000\n"
-"PO-Revision-Date: 2026-12-27 06:14+0000\n"
+"POT-Creation-Date: 2026-12-27 08:24+0000\n"
+"PO-Revision-Date: 2026-12-27 08:24+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -47,6 +47,14 @@ msgstr ""
 #. module: pan_sign_certificate
 #: model:ir.model,name:pan_sign_certificate.model_res_config_settings
 msgid "Config Settings"
+msgstr ""
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/sign_oca_request.py:0
+msgid ""
+"Copy of pages %(pages)s, without the digital seal. The sealed document is "
+"%(document)s."
 msgstr ""
 
 #. module: pan_sign_certificate
@@ -190,6 +198,12 @@ msgstr ""
 #. module: pan_sign_certificate
 #. odoo-python
 #: code:addons/pan_sign_certificate/models/res_company.py:0
+msgid "The private key is not the one of this certificate."
+msgstr ""
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/res_company.py:0
 msgid "The private key of the certificate is not here."
 msgstr ""
 
@@ -223,15 +237,4 @@ msgstr ""
 #. module: pan_sign_certificate
 #: model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__pan_seal_date_end
 msgid "Valid until"
-msgstr ""
-
-#. module: pan_sign_certificate
-#: code:addons/pan_sign_certificate/models/sign_oca_request.py:0
-msgid "Copy of pages %(pages)s, without the digital seal. The sealed document is %(document)s."
-msgstr ""
-
-#. module: pan_sign_certificate
-#. odoo-python
-#: code:addons/pan_sign_certificate/models/res_company.py:0
-msgid "The private key is not the one of this certificate."
 msgstr ""

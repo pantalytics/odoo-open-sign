@@ -58,6 +58,12 @@
                 <attribute name="invisible">not pan_can_edit or state != '1_draft' or pan_scheduled_on</attribute>
                 <attribute name="class">btn-primary</attribute>
             </xpath>
+            <xpath expr="//header/field[@name='state']" position="attributes">
+                <attribute name="statusbar_visible">1_draft,0_sent,2_signed</attribute>
+            </xpath>
+            <xpath expr="//widget[@name='web_ribbon'][@invisible=&quot;state != '2_signed'&quot;]" position="attributes">
+                <attribute name="title">Signed</attribute>
+            </xpath>
             <xpath expr="//div[hasclass('oe_title')]//field[@name='name']" position="attributes">
                 <attribute name="readonly">state != '1_draft' or pan_scheduled_on</attribute>
             </xpath>
@@ -129,31 +135,41 @@
             <xpath expr="//field[@name='signer_ids']/list/field[@name='partner_id']" position="attributes">
                 <attribute name="string">Signer</attribute>
             </xpath>
+            <!-- On a phone there is room for the name, the status and what to do. -->
+            <xpath expr="//field[@name='signer_ids']/list/field[@name='role_id']" position="before">
+                <xpath expr="//field[@name='signer_ids']/list/field[@name='partner_id']" position="move" />
+                <field name="pan_status" width="130px" widget="badge" decoration-success="pan_status == 'signed'" decoration-info="pan_status == 'waiting'" decoration-danger="pan_status in ('refused', 'problem')" />
+                <button
+                    name="action_pan_replace"
+                    type="object"
+                    title="Replace"
+                    icon="fa-exchange"
+                    column_invisible="not parent.pan_may_replace or not parent.pan_is_sender or parent.state != '0_sent'"
+                    invisible="signed_on or not id"
+                    groups="sign_oca.sign_oca_group_user"
+                />
+            </xpath>
+            <xpath expr="//field[@name='signer_ids']/list/field[@name='role_id']" position="attributes">
+                <attribute name="optional">show</attribute>
+            </xpath>
+            <xpath expr="//field[@name='signer_ids']/list/field[@name='signed_on']" position="attributes">
+                <attribute name="optional">show</attribute>
+            </xpath>
             <xpath expr="//field[@name='record_ref']" position="after">
                 <field name="pan_share_id" invisible="not pan_share_id" options="{'no_open': True}" />
                 <field name="pan_tag_ids" widget="many2many_tags" options="{'color_field': 'color'}" />
                 <field name="pan_valid_until" readonly="state not in ('1_draft', '0_sent') or pan_scheduled_on" />
                 <field name="pan_batch" invisible="not pan_batch" />
             </xpath>
-            <xpath expr="//field[@name='signer_ids']/list/field[1]" position="before">
+            <xpath expr="//field[@name='signer_ids']/list/field[@name='partner_id']" position="before">
                 <field name="pan_sequence" widget="handle" />
             </xpath>
             <xpath expr="//field[@name='signer_ids']/list" position="inside">
-                <field name="pan_status" widget="badge" decoration-success="pan_status == 'signed'" decoration-info="pan_status == 'waiting'" decoration-danger="pan_status in ('refused', 'problem')" />
                 <field name="pan_email" optional="show" />
                 <field name="pan_in_person_by" optional="hide" />
                 <field name="pan_refused_on" optional="hide" />
                 <field name="pan_identified_by" optional="hide" />
                 <field name="pan_typed_name" optional="hide" />
-                <button
-                    name="action_pan_replace"
-                    type="object"
-                    string="Replace"
-                    icon="fa-exchange"
-                    column_invisible="not parent.pan_may_replace or not parent.pan_is_sender or parent.state != '0_sent'"
-                    invisible="signed_on or not id"
-                    groups="sign_oca.sign_oca_group_user"
-                />
             </xpath>
             <xpath expr="//field[@name='signer_ids']" position="after">
                 <group invisible="not pan_managed" string="Sending">

@@ -174,6 +174,7 @@ script here, `✗` was not run, with the reason.
 | F09 | Anyone | Changes the fields in the database after sending | Altered, nobody can sign | unit |
 | F10 | Colleague who signs too | Reads the fields and the log over RPC | Not what was offered or filled in for another signer | unit |
 | F11 | Administrator of the settings | Reads or replaces a stored signature through its file | Refused | unit |
+| F12 | Signer | On a phone: taps beside a small box, two options close together, a double tap | The nearest box is set, a choice stays, what is typed can be read | browser |
 
 ## More ways to send
 
@@ -193,6 +194,8 @@ script here, `✗` was not run, with the reason.
 | E12 | Signer | Signs with a link that was not mailed: in person, opened in Odoo, or the mail failed | The audit trail does not say it was sent to their address | unit, http |
 | E13 | Second in order | Reads one of several documents over RPC before their turn | Nothing | unit |
 | E14 | Anyone | Looks at a request from another time zone than the sender | Valid until is a day of the sender | unit |
+| E15 | Sender | Looks at the signers of a request, on a desk and on a phone | Name, status and buttons are in view; Draft, Sent, Signed in that order | browser |
+| E16 | Sender | Replaces a signer with something that is no address, or with another address for a contact that has one | Refused; the contact changes only with "Change Email of Contact" ticked | unit |
 
 ## Public link
 
@@ -203,6 +206,7 @@ script here, `✗` was not run, with the reason.
 | L03 | Sender | Shares a template with a read only field from Odoo | Refused, says why | unit |
 | L04 | Sender | May no longer read the template of their link, or left the company | The link is stopped | unit |
 | L05 | Responsible for a template | Looks at links others made for it | Sees and stops them, does not get the link itself | unit |
+| L07 | Sender | Opens Share Link and discards, or presses Create Link | No link; a link | browser, unit |
 
 ## Code by SMS
 
@@ -213,6 +217,7 @@ script here, `✗` was not run, with the reason.
 | C03 | Sender | A signer without a mobile number | Refused at sending | unit |
 | C04 | Signer | A real phone | Gets the text | ✗ costs credits |
 | C05 | Sender | Replaces a signer whose code goes to another number | The log has both numbers | unit |
+| C06 | Administrator | Uninstalls the app while a role asks for a code | The role and drafts ask for nothing, sending works; who was asked already, or is scheduled, cannot sign or be sent without it | unit |
 
 ## Seal and frame
 
@@ -271,4 +276,5 @@ script here, `✗` was not run, with the reason.
 | U03 | Administrator | Deleted or changed a mail template or role, then upgrades | Stays that way | unit |
 | U04 | admin and demo | Every menu of Sign and Sales, and one record in each | No error | by hand |
 | U07 | Administrator | Installs or upgrades, looks at the home screen | Sign has our icon of now, also where an older one of ours was; one they chose or uploaded stays | unit |
+| U08 | Administrator | Upgrades a Dutch database | The new field types, mail and scheduled action are in Dutch | unit, by hand |
 | B12 | Sender | All screens above | No script errors | browser |

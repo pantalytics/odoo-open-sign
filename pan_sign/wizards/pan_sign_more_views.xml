@@ -26,9 +26,11 @@
                     <field name="signer_id" invisible="1" />
                     <field name="partner_id" />
                     <field name="email" widget="email" required="1" />
+                    <field name="has_other_email" invisible="1" />
+                    <field name="change_email" invisible="not has_other_email" />
                 </group>
                 <footer>
-                    <button string="Replace" name="action_replace" type="object" class="btn-primary" data-hotkey="q" />
+                    <button string="Replace" name="action_replace" type="object" class="btn-primary" data-hotkey="q" invisible="has_other_email and not change_email" />
                     <button string="Discard" special="cancel" data-hotkey="x" />
                 </footer>
             </form>

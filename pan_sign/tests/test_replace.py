@@ -18,7 +18,7 @@ class ReplaceCase(TemplateCase):
         request.action_send()
         return request
 
-    def replace(self, signer, partner, email=None, user=None):
+    def replace(self, signer, partner, email=None, user=None, change=True):
         wizard = (
             self.env["pan.sign.replace"]
             .with_user(user or self.ann)
@@ -26,6 +26,7 @@ class ReplaceCase(TemplateCase):
         )
         if email:
             wizard.email = email
+            wizard.change_email = change
         return wizard.action_replace()
 
 
@@ -66,6 +67,31 @@ class TestReplace(ReplaceCase, TransactionCase):
         self.assertNotEqual(old, new)
         self.assertEqual(new.sudo().pan_email, "ann.new@example.com")
         self.assertEqual(self.signer_a.email, "ann.new@example.com")
+
+    def test_the_address_has_to_be_one(self):
+        request = self.out()
+        old = request.signer_ids
+        ann = self.sender_with_contacts()
+        for text in ("by phone", "ann@example", "a@example.com, b@example.com", " "):
+            with self.assertRaises(UserError):
+                self.replace(old, self.signer_a, text, ann)
+        self.assertEqual(self.signer_a.email, "ann@example.com")
+        self.assertEqual(request.signer_ids, old)
+        self.assertTrue(old.sudo()._pan_is_open())
+
+    def test_the_contact_changes_only_when_asked(self):
+        request = self.out()
+        ann = self.sender_with_contacts()
+        with self.assertRaisesRegex(UserError, "bob@example.com"):
+            self.replace(
+                request.signer_ids, self.signer_b, "b@example.com", ann, change=False
+            )
+        self.assertEqual(self.signer_b.email, "bob@example.com")
+        self.signer_b.email = False
+        self.replace(
+            request.signer_ids, self.signer_b, "b@example.com", ann, change=False
+        )
+        self.assertEqual(self.signer_b.email, "b@example.com")
 
     def sender_with_contacts(self):
         self.ann.group_ids = [(4, self.env.ref("base.group_partner_manager").id)]

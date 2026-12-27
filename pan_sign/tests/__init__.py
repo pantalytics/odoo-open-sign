@@ -16,6 +16,7 @@ from . import (
     test_replace,
     test_rights,
     test_schedule,
+    test_screens,
     test_send,
     test_send_along,
     test_send_any_record,

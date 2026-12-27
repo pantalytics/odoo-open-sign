@@ -6,9 +6,9 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.http import request as http_request
 from odoo.orm.models import NO_ACCESS
-from odoo.tools import email_normalize
 
 from . import pdf_pages
+from .mail_address import mail_address
 
 _logger = logging.getLogger(__name__)
 
@@ -172,6 +172,18 @@ class PanSignShare(models.Model):
             raise AccessError(self.env._("You can only stop a link of somebody else."))
         return super().write(vals)
 
+    def action_open(self):
+        """The window of this link. Its button for a new one saves first, and then shows
+        the link that is there."""
+        return {
+            "type": "ir.actions.act_window",
+            "name": self.env._("Public link"),
+            "res_model": self._name,
+            "res_id": self.id,
+            "view_mode": "form",
+            "target": "new",
+        }
+
     def _check_template(self):
         """One signer: the visitor."""
         self.ensure_one()
@@ -215,7 +227,7 @@ class PanSignShare(models.Model):
         _ = self.env._
         share = self.sudo()
         name = " ".join(str(name or "").split())
-        address = email_normalize(str(email or "")[:254])
+        address = mail_address(str(email or "")[:254])
         if share.state != "open":
             return _("This link is not in use any more.")
         if not name or len(name) > MAX_NAME:
@@ -362,15 +374,13 @@ class SignOcaTemplate(models.Model):
         share = shares.filtered(
             lambda s: s.state == "open" and s.company_id == self.env.company
         )[:1]
-        share = share or shares.create({"template_id": self.id})
-        return {
-            "type": "ir.actions.act_window",
-            "name": self.env._("Public link"),
-            "res_model": "pan.sign.share",
-            "res_id": share.id,
-            "view_mode": "form",
-            "target": "new",
-        }
+        if share:
+            return share.action_open()
+        # Nothing is open before the user says so in the window.
+        self.check_access("write")
+        new = shares.browse()
+        new.new({"template_id": self.id})._check_template()
+        return {**new.action_open(), "context": {"default_template_id": self.id}}
 
 
 class SignOcaRequest(models.Model):

@@ -7,7 +7,7 @@ from unittest.mock import patch
 from odoo import fields
 from odoo.addons.base.models.ir_http import IrHttp
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
+from odoo.tests import Form, HttpCase, TransactionCase, new_test_user, tagged
 from odoo.tools.pdf import PdfReader
 
 from ..models.pan_sign_share import MAILS_PER_ADDRESS_A_DAY, MAILS_PER_IP_AN_HOUR
@@ -140,6 +140,7 @@ class TestSharePage(ShareCase, HttpCase):
             "",
             "vera",
             "a@example.com, b@example.com",
+            "vera@example",
             "a@example.com\nBcc: b@example.com",
             "a@example.com;b@example.com",
         ):
@@ -366,6 +367,25 @@ class TestShareRights(ShareCase, TransactionCase):
         self.assertEqual(template.action_pan_share()["res_id"], self.share.id)
         self.share.action_stop()
         self.assertNotEqual(template.action_pan_share()["res_id"], self.share.id)
+
+    def test_looking_at_the_window_opens_nothing(self):
+        self.share.action_stop()
+        template = self.template.with_user(self.ann)
+        window = template.action_pan_share()
+        self.assertFalse(window["res_id"])
+        self.assertEqual(template.pan_share_ids, self.share)
+        shares = self.env["pan.sign.share"].with_user(self.ann)
+        with Form(shares.with_context(**window["context"])) as form:
+            form.max_copies = 5
+        share = template.pan_share_ids - self.share
+        self.assertEqual((share.max_copies, share.state), (5, "open"))
+        self.assertEqual(share.action_open()["res_id"], share.id)
+
+    def test_what_cannot_be_shared_is_told_before_the_window(self):
+        self.share.action_stop()
+        self.add_field(self.env.ref("pan_sign.sign_role_signer_2"))
+        with self.assertRaises(UserError):
+            self.template.with_user(self.ann).action_pan_share()
 
     def test_where_a_request_came_from_is_not_typed(self):
         with self.assertRaises(AccessError):

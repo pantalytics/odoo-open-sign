@@ -48,7 +48,9 @@
             <xpath expr="//field[@name='signer_ids']/list/field[@name='pan_email']" position="after">
                 <field name="pan_extra_auth" column_invisible="parent.state != '1_draft'" />
                 <field name="pan_sms_number" width="130px" optional="show" column_invisible="not parent.pan_sms_waiting" />
-                <button name="action_pan_sms_number" type="object" string="Use New Number" icon="fa-refresh" column_invisible="not parent.pan_sms_waiting or not parent.pan_can_edit" invisible="pan_extra_auth != 'sms' or signed_on" />
+            </xpath>
+            <xpath expr="//field[@name='signer_ids']/list/field[@name='pan_status']" position="after">
+                <button name="action_pan_sms_number" type="object" title="Use New Number" icon="fa-refresh" column_invisible="not parent.pan_sms_waiting or not parent.pan_can_edit" invisible="pan_extra_auth != 'sms' or signed_on" />
             </xpath>
             <field name="signer_ids" position="before">
                 <field name="pan_sms_waiting" invisible="1" />

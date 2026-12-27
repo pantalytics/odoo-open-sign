@@ -39,6 +39,11 @@
     // As large as it is printed: 10 points.
     font: calc(max(var(--scale-factor, 1) * 10px, 7px)) / 1.2 "Noto Sans", sans-serif;
 }
+// What is typed stays readable on a phone; it scrolls when the field is too small.
+.o_pan_sign_input,
+.o_sign_oca_field input[type="text"] {
+    font-size: calc(max(var(--scale-factor, 1) * 10px, 11px));
+}
 textarea.o_pan_sign_input {
     display: block;
     resize: none;
@@ -76,6 +81,8 @@ textarea.o_pan_sign_input {
         display: block;
     }
 }
+// In a line of text a small box would sit below its field.
+.o_sign_oca_field input[type="checkbox"],
 .o_sign_oca_field img {
     display: block;
 }

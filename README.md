@@ -55,7 +55,8 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
   address, and gets their own link by mail.
 - **Somebody else signs.** The sender replaces a signer, or lets the signer do that.
 - **A code by SMS** before signing, per signer (`pan_sign_sms`). It is never skipped: when the
-  text cannot be sent, the signer waits.
+  text cannot be sent, the signer waits. Uninstall `pan_sign_sms` and roles and drafts ask for no
+  code any more; who was asked already still cannot sign without one.
 - **The company's seal** on the signed PDF, with a certificate you upload
   (`pan_sign_certificate`), and a frame with a number around each signature.
 - **Send a document without a record.** Sign > Send a document: a PDF, the

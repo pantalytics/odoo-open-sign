@@ -337,6 +337,26 @@ class TestSmsSending(PanSignCase, TransactionCase):
         draft.action_send()
         self.assertEqual(draft.signer_ids.pan_extra_auth, "sms")
 
+    def test_after_uninstalling_the_app(self):
+        """Nobody can be asked for a code then: not by the role, not in a draft. Who was
+        asked already still cannot sign without one."""
+        self.signer_a.phone = NUMBER
+        sent = self.send(self.signer_a, signer_ids=self.sms_line(self.signer_a))
+        draft, later = sent.copy(), sent.copy()
+        later.signatory_data = sent.signatory_data
+        later._pan_schedule(fields.Datetime.now() + timedelta(days=1))
+        role = self.env.ref("pan_sign.sign_role_signer_1")
+        role.pan_extra_auth = "sms"
+        for value in self.env["ir.model.fields.selection"].search(
+            [("field_id.name", "=", "pan_extra_auth"), ("value", "=", "sms")]
+        ):
+            value._process_ondelete()
+        self.env.invalidate_all()
+        self.assertFalse(role.pan_extra_auth)
+        self.assertFalse(draft.signer_ids.pan_extra_auth)
+        self.assertEqual(sent.signer_ids.pan_extra_auth, "sms")
+        self.assertEqual(later.signer_ids.pan_extra_auth, "sms")
+
     def test_a_copy_starts_without_a_code(self):
         self.signer_a.phone = NUMBER
         request = self.send(self.signer_a, signer_ids=self.sms_line(self.signer_a))

@@ -7,19 +7,20 @@
             <form string="Public link" create="0">
                 <sheet>
                     <group>
-                        <field name="template_id" readonly="1" />
-                        <field name="url" widget="CopyClipboardChar" invisible="state != 'open'" />
-                        <field name="state" widget="badge" decoration-success="state == 'open'" />
+                        <field name="template_id" readonly="1" force_save="1" />
+                        <field name="url" widget="CopyClipboardChar" invisible="not id or state != 'open'" />
+                        <field name="state" widget="badge" decoration-success="state == 'open'" invisible="not id" />
                         <field name="valid_until" />
                         <field name="max_copies" />
-                        <field name="copies" />
+                        <field name="copies" invisible="not id" />
                         <field name="user_id" widget="many2one_avatar_user" />
                         <field name="company_id" groups="base.group_multi_company" />
                     </group>
                 </sheet>
                 <footer>
-                    <button string="Save" special="save" class="btn-primary" data-hotkey="q" />
-                    <button string="Stop Sharing" name="action_stop" type="object" invisible="state != 'open'" />
+                    <button string="Create Link" name="action_open" type="object" class="btn-primary" data-hotkey="q" invisible="id" />
+                    <button string="Save" special="save" class="btn-primary" data-hotkey="q" invisible="not id" />
+                    <button string="Stop Sharing" name="action_stop" type="object" invisible="not id or state != 'open'" />
                     <button string="Discard" special="cancel" data-hotkey="x" />
                 </footer>
             </form>

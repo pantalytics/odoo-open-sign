@@ -5,6 +5,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-27 08:16+0000\n"
 "Language: nl\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -14,20 +16,32 @@ msgstr ""
 #. module: pan_sign_sms
 #. odoo-python
 #: code:addons/pan_sign_sms/models/pan_sign_auth_sms.py:0
-msgid "%(code)s is your code to sign %(document)s for %(company)s. It works for %(minutes)s minutes. Do not give it to anyone."
-msgstr "%(code)s is je code om %(document)s te tekenen voor %(company)s. De code werkt %(minutes)s minuten. Geef hem aan niemand."
+msgid ""
+"%(code)s is your code to sign %(document)s for %(company)s. It works for "
+"%(minutes)s minutes. Do not give it to anyone."
+msgstr ""
+"%(code)s is je code om %(document)s te tekenen voor %(company)s. De code "
+"werkt %(minutes)s minuten. Geef hem aan niemand."
 
 #. module: pan_sign_sms
 #. odoo-python
 #: code:addons/pan_sign_sms/models/pan_sign_auth_sms.py:0
-msgid "%(signer)s gets a code by SMS, but has no phone number that works. Fill it in on the contact."
-msgstr "%(signer)s krijgt een code per sms, maar heeft geen werkend telefoonnummer. Vul het in bij het contact."
+msgid ""
+"%(signer)s gets a code by SMS, but has no phone number that works. Fill it "
+"in on the contact."
+msgstr ""
+"%(signer)s krijgt een code per sms, maar heeft geen werkend telefoonnummer. "
+"Vul het in bij het contact."
 
 #. module: pan_sign_sms
 #. odoo-python
 #: code:addons/pan_sign_sms/models/pan_sign_auth_sms.py:0
-msgid "%(signer)s wants to sign %(document)s and has to wait: the code by SMS could not be sent. Once that is solved they can try again with the same link."
-msgstr "%(signer)s wil %(document)s tekenen en moet wachten: de code per sms kon niet worden verstuurd. Als dat is opgelost, werkt dezelfde link weer."
+msgid ""
+"%(signer)s wants to sign %(document)s and has to wait: the code by SMS could "
+"not be sent. Once that is solved they can try again with the same link."
+msgstr ""
+"%(signer)s wil %(document)s tekenen en moet wachten: de code per sms kon "
+"niet worden verstuurd. Als dat is opgelost, werkt dezelfde link weer."
 
 #. module: pan_sign_sms
 #: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_log__action
@@ -48,7 +62,11 @@ msgstr "Code"
 
 #. module: pan_sign_sms
 #. odoo-javascript
-#: code:addons/pan_sign_sms/static/src/sms_step.xml:0 model:ir.model.fields.selection,name:pan_sign_sms.selection__pan_sign_send_signer__pan_extra_auth__sms model:ir.model.fields.selection,name:pan_sign_sms.selection__sign_oca_request_signer__pan_extra_auth__sms model:ir.model.fields.selection,name:pan_sign_sms.selection__sign_oca_role__pan_extra_auth__sms model:ir.model.fields.selection,name:pan_sign_sms.selection__sign_oca_template_generate_signer__pan_extra_auth__sms
+#: code:addons/pan_sign_sms/static/src/sms_step.xml:0
+#: model:ir.model.fields.selection,name:pan_sign_sms.selection__pan_sign_send_signer__pan_extra_auth__sms
+#: model:ir.model.fields.selection,name:pan_sign_sms.selection__sign_oca_request_signer__pan_extra_auth__sms
+#: model:ir.model.fields.selection,name:pan_sign_sms.selection__sign_oca_role__pan_extra_auth__sms
+#: model:ir.model.fields.selection,name:pan_sign_sms.selection__sign_oca_template_generate_signer__pan_extra_auth__sms
 msgid "Code by SMS"
 msgstr "Code per sms"
 
@@ -84,17 +102,32 @@ msgid "Code sent by SMS"
 msgstr "Code per sms verstuurd"
 
 #. module: pan_sign_sms
-#: model:ir.model.fields,field_description:pan_sign_sms.field_pan_sign_auth_sms__display_name model:ir.model.fields,field_description:pan_sign_sms.field_pan_sign_send_signer__display_name model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request__display_name model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_log__display_name model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_signer__display_name model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_role__display_name model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_template_generate_signer__display_name
+#: model:ir.model.fields,field_description:pan_sign_sms.field_pan_sign_auth_sms__display_name
+#: model:ir.model.fields,field_description:pan_sign_sms.field_pan_sign_send_signer__display_name
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request__display_name
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_log__display_name
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_signer__display_name
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_role__display_name
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_template_generate_signer__display_name
 msgid "Display Name"
 msgstr "Weergavenaam"
 
 #. module: pan_sign_sms
-#: model:ir.model.fields,field_description:pan_sign_sms.field_pan_sign_send_signer__pan_extra_auth model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_signer__pan_extra_auth model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_role__pan_extra_auth model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_template_generate_signer__pan_extra_auth
+#: model:ir.model.fields,field_description:pan_sign_sms.field_pan_sign_send_signer__pan_extra_auth
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_signer__pan_extra_auth
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_role__pan_extra_auth
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_template_generate_signer__pan_extra_auth
 msgid "Extra step"
 msgstr "Extra stap"
 
 #. module: pan_sign_sms
-#: model:ir.model.fields,field_description:pan_sign_sms.field_pan_sign_auth_sms__id model:ir.model.fields,field_description:pan_sign_sms.field_pan_sign_send_signer__id model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request__id model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_log__id model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_signer__id model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_role__id model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_template_generate_signer__id
+#: model:ir.model.fields,field_description:pan_sign_sms.field_pan_sign_auth_sms__id
+#: model:ir.model.fields,field_description:pan_sign_sms.field_pan_sign_send_signer__id
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request__id
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_log__id
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_signer__id
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_role__id
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_template_generate_signer__id
 msgid "ID"
 msgstr "ID"
 
@@ -168,8 +201,11 @@ msgstr "Uit te nodigen ondertekenaar"
 #. module: pan_sign_sms
 #. odoo-python
 #: code:addons/pan_sign_sms/models/pan_sign_auth_sms.py:0
-msgid "The code could not be sent, so you cannot sign yet. %(sender)s has been told."
-msgstr "De code kon niet worden verstuurd, dus je kunt nog niet tekenen. %(sender)s weet ervan."
+msgid ""
+"The code could not be sent, so you cannot sign yet. %(sender)s has been told."
+msgstr ""
+"De code kon niet worden verstuurd, dus je kunt nog niet tekenen. %(sender)s "
+"weet ervan."
 
 #. module: pan_sign_sms
 #: model:ir.model.fields,help:pan_sign_sms.field_sign_oca_request_signer__pan_sms_number
@@ -192,7 +228,8 @@ msgstr "Dit is niet de juiste code."
 #. odoo-python
 #: code:addons/pan_sign_sms/models/pan_sign_auth_sms.py:0
 msgid "This is not the code. Send a new one to try again."
-msgstr "Dit is niet de juiste code. Stuur een nieuwe om het opnieuw te proberen."
+msgstr ""
+"Dit is niet de juiste code. Stuur een nieuwe om het opnieuw te proberen."
 
 #. module: pan_sign_sms
 #. odoo-python
@@ -213,11 +250,17 @@ msgstr "Nieuw nummer gebruiken"
 
 #. module: pan_sign_sms
 #: model:ir.model.fields,help:pan_sign_sms.field_sign_oca_role__pan_extra_auth
-msgid "What a signer with this role shows next to the link in the mail. Who sends can ask it of others too, but not leave it out here."
-msgstr "Wat een ondertekenaar met deze rol laat zien naast de link in de mail. Wie verstuurt kan het ook van anderen vragen, maar het hier niet weglaten."
+msgid ""
+"What a signer with this role shows next to the link in the mail. Who sends "
+"can ask it of others too, but not leave it out here."
+msgstr ""
+"Wat een ondertekenaar met deze rol laat zien naast de link in de mail. Wie "
+"verstuurt kan het ook van anderen vragen, maar het hier niet weglaten."
 
 #. module: pan_sign_sms
-#: model:ir.model.fields,help:pan_sign_sms.field_pan_sign_send_signer__pan_extra_auth model:ir.model.fields,help:pan_sign_sms.field_sign_oca_request_signer__pan_extra_auth model:ir.model.fields,help:pan_sign_sms.field_sign_oca_template_generate_signer__pan_extra_auth
+#: model:ir.model.fields,help:pan_sign_sms.field_pan_sign_send_signer__pan_extra_auth
+#: model:ir.model.fields,help:pan_sign_sms.field_sign_oca_request_signer__pan_extra_auth
+#: model:ir.model.fields,help:pan_sign_sms.field_sign_oca_template_generate_signer__pan_extra_auth
 msgid "What this signer shows next to the link in the mail."
 msgstr "Wat deze ondertekenaar laat zien naast de link in de mail."
 
@@ -236,5 +279,8 @@ msgstr "Je hebt te veel codes gevraagd. Probeer het morgen opnieuw."
 #. module: pan_sign_sms
 #. odoo-python
 #: code:addons/pan_sign_sms/models/pan_sign_auth_sms.py:0
-msgid "code by SMS to %(number)s, sent %(sent)s UTC, confirmed %(confirmed)s UTC"
-msgstr "code per sms naar %(number)s, verstuurd %(sent)s UTC, bevestigd %(confirmed)s UTC"
+msgid ""
+"code by SMS to %(number)s, sent %(sent)s UTC, confirmed %(confirmed)s UTC"
+msgstr ""
+"code per sms naar %(number)s, verstuurd %(sent)s UTC, bevestigd "
+"%(confirmed)s UTC"
