@@ -9,8 +9,8 @@ from lxml import etree
 
 from odoo import fields, http
 from odoo.addons.pan_sign.tests.common import sample_pdf, signature_png
-from odoo.exceptions import UserError
-from odoo.tests import HttpCase, TransactionCase, tagged
+from odoo.exceptions import AccessError, UserError
+from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 
 
 class SaleSignCase:
@@ -480,7 +480,7 @@ class TestSaleSign(SaleSignCase, TransactionCase):
         self.order.commitment_date = "2027-03-01 10:00:13"
         request = self.send()
         for kept in (self.kept_before, self.kept_in_1_5_2):
-            request.pan_record_digest = kept(self.order)
+            request.sudo().pan_record_digest = kept(self.order)
             self.assertFalse(self.outdated())
         self.order.client_order_ref = "PO 7"
         self.assertRefused(request)
@@ -488,17 +488,32 @@ class TestSaleSign(SaleSignCase, TransactionCase):
         self.fill_in(request)
         self.assertEqual(request.state, "2_signed")
 
+    def test_nobody_guesses_a_price_from_the_digest(self):
+        """A salesperson sends it, and who signs cannot read what it was made of."""
+        seller = new_test_user(
+            self.env,
+            "digest_seller",
+            groups="sales_team.group_sale_salesman_all_leads,sign_oca.sign_oca_group_user",
+            email="seller@example.com",
+        )
+        self.order = self.order.with_user(seller)
+        self.env = self.order.env
+        request = self.send()
+        self.assertTrue(request.sudo().pan_record_digest)
+        with self.assertRaises(AccessError):
+            request.read(["pan_record_digest"])
+
     def test_only_what_was_kept_is_compared(self):
         """An upgrade refuses nobody: a request has the fields of its own version."""
         request = self.send()
-        request.pan_record_digest = self.kept_before(self.order)
+        request.sudo().pan_record_digest = self.kept_before(self.order)
         self.assertFalse(self.outdated())
         self.order.client_order_ref = "PO 7"
         self.assertFalse(self.outdated(), "this was not kept, so nobody knows")
         self.order.order_line.price_unit = 150
         self.assertTrue(self.outdated())
         self.assertRefused(request)
-        request.pan_record_digest = False
+        request.sudo().pan_record_digest = False
         self.assertFalse(self.outdated())
         self.fill_in(request)
         self.assertEqual(request.state, "2_signed")

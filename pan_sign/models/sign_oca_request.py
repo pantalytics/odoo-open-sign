@@ -8,6 +8,7 @@ from markupsafe import Markup
 from odoo import SUPERUSER_ID, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.http import request as http_request
+from odoo.orm.models import NO_ACCESS
 from odoo.tools import email_normalize_all
 
 from . import languages, pdf_pages
@@ -125,6 +126,7 @@ class SignOcaRequest(models.Model):
     pan_record_digest = fields.Char(
         copy=False,
         readonly=True,
+        groups=NO_ACCESS,
         help="What the record said when it was printed for this request.",
     )
     pan_printed = fields.Selection(
