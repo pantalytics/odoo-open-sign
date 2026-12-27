@@ -38,6 +38,7 @@ class SignOcaRequestLog(models.Model):
             ("pan_copy", "Copy sent"),
             ("pan_in_person", "Device handed over"),
             ("pan_replaced", "Signer replaced"),
+            ("pan_shared", "Asked for on a public link"),
         ],
         ondelete={
             "pan_sent": keep,
@@ -54,6 +55,7 @@ class SignOcaRequestLog(models.Model):
             "pan_copy": keep,
             "pan_in_person": keep,
             "pan_replaced": keep,
+            "pan_shared": keep,
         },
     )
     uid = fields.Many2one(ondelete="restrict")
@@ -104,6 +106,11 @@ class SignOcaRequestLog(models.Model):
     def unlink(self):
         self._pan_check_append_only()
         return super().unlink()
+
+    def _pan_note_on_paper(self):
+        """The details as every signer reads them in the audit trail."""
+        self.ensure_one()
+        return self.pan_note
 
     def _pan_who(self):
         """The signer or user of an event, and the login when that is someone else's."""

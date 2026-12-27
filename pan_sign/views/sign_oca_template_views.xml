@@ -17,6 +17,7 @@
                     <field name="pan_signed_count" widget="statinfo" string="Signed" />
                 </button>
                 <button name="action_pan_send_many" type="object" class="oe_stat_button" icon="fa-users" string="Send to Many" />
+                <button name="action_pan_share" type="object" string="Share Link" icon="fa-link" invisible="not pan_can_edit or not active" groups="sign_oca.sign_oca_group_user" />
             </xpath>
             <xpath expr="//sheet/group" position="before">
                 <field name="active" invisible="1" />
@@ -59,6 +60,10 @@
                 </page>
                 <page name="pan_message" string="Message">
                     <field name="pan_message" placeholder="A note for the signers (optional)" />
+                </page>
+                <page name="pan_shares" string="Public Links" invisible="not pan_share_ids">
+                    <field name="active" invisible="1" />
+                    <field name="pan_share_ids" readonly="1" />
                 </page>
             </page>
         </field>

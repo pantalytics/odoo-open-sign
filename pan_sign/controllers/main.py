@@ -1,3 +1,5 @@
+import logging
+
 from odoo import SUPERUSER_ID, http
 from odoo.addons.pan_sign.models import languages
 from odoo.addons.portal.controllers.portal import CustomerPortal
@@ -5,6 +7,8 @@ from odoo.addons.sign_oca.controllers.main import PortalSign
 from odoo.exceptions import AccessError, MissingError, UserError
 from odoo.http import request
 from odoo.tools import consteq
+
+_logger = logging.getLogger(__name__)
 
 
 def _pdf_response(name, content, download=True):
@@ -173,6 +177,55 @@ class PanSignPortal(CustomerPortal):
             signer._pan_open_in_person(signer.env["res.users"].browse(user.id))
         )
 
+    @http.route(
+        "/pan_sign/share/<int:share_id>/<string:access_token>",
+        type="http",
+        auth="public",
+        website=True,
+        sitemap=False,
+        methods=["GET", "POST"],
+    )
+    def pan_sign_share(
+        self, share_id, access_token, name="", email="", sent="", **kwargs
+    ):
+        """Anyone with this link asks for a copy, which comes by mail to be signed."""
+        share = request.env["pan.sign.share"].sudo().browse(share_id).exists()
+        if not share or not consteq(share.access_token, access_token):
+            return self._pan_share_page(None)
+        error = False
+        if request.httprequest.method == "POST" and share.state == "open":
+            error = self._pan_ask_copy(share, name, email)
+            if not error:
+                url = f"/pan_sign/share/{share_id}/{access_token}?sent=1"
+                return request.redirect(url, code=303)
+        return self._pan_share_page(
+            share, sent=bool(sent), error=error, name=name, email=email
+        )
+
+    def _pan_ask_copy(self, share, name, email):
+        try:
+            # Google reCAPTCHA or Turnstile, when one of them is set up here.
+            request.env["ir.http"]._verify_request_recaptcha_token("pan_sign_share")
+        except UserError as error:
+            return str(error)
+        try:
+            with request.env.cr.savepoint():
+                return share._pan_ask(name, email)
+        except UserError:
+            # Such as a template somebody changed. Its words are for the sender.
+            _logger.warning(
+                "Public sign link %s: nothing sent", share.id, exc_info=True
+            )
+            return request.env._("This does not work now. Ask who gave you the link.")
+
+    def _pan_share_page(self, share, **values):
+        response = request.render(
+            "pan_sign.portal_share", dict(values, share=share, no_header=True)
+        )
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
+        response.headers["Referrer-Policy"] = "same-origin"
+        return response
+
 
 class PanPortalSign(PortalSign):
     @http.route()
@@ -223,6 +276,8 @@ class PanPortalSign(PortalSign):
             # Signed in another tab or with the answer lost on the way, cancelled,
             # expired: the page of the link says which.
             return {"type": "ir.actions.act_url", "url": signer._pan_url()}
+        # What the signer showed for the extra step. sign_oca does not know of it.
+        request.update_context(pan_extra=kwargs.pop("extra", None))
         return super().get_sign_oca_sign_access(
             signer_id, access_token, items, **kwargs
         )

@@ -32,6 +32,7 @@ EVIDENCE_FIELDS = {
     "pan_refused_on",
     "pan_replaced_on",
     "pan_signed_partner",
+    "pan_typed_name",
     "secure_sequence_number",
     "signature_hash",
     "signed_on",
@@ -39,6 +40,7 @@ EVIDENCE_FIELDS = {
 # Who signs what: fixed once the request is sent.
 IDENTITY_FIELDS = {
     "pan_sequence",
+    "pan_extra_auth",
     "partner_id",
     "request_id",
     "role_id",
@@ -128,18 +130,27 @@ class SignOcaRequestSigner(models.Model):
             )
         self.request_id._pan_check_not_scheduled()
 
+    def _pan_evidence_fields(self):
+        """Bridge modules add theirs."""
+        return EVIDENCE_FIELDS
+
     @api.model_create_multi
     def create(self, vals_list):
+        for vals in vals_list:
+            if not vals.get("pan_extra_auth"):
+                role = self.env["sign.oca.role"].browse(vals.get("role_id"))
+                vals["pan_extra_auth"] = role.sudo().pan_extra_auth
         signers = super().create(vals_list)
         if not self.env.su:
             signers._pan_check_draft()
-            if any(s[name] for s in signers.sudo() for name in EVIDENCE_FIELDS):
+            evidence = self._pan_evidence_fields()
+            if any(s[name] for s in signers.sudo() for name in evidence):
                 raise AccessError(self.env._("Only signing fills in a signature."))
         return signers
 
     def write(self, vals):
         if not self.env.su:
-            if EVIDENCE_FIELDS & vals.keys():
+            if self._pan_evidence_fields() & vals.keys():
                 raise AccessError(self.env._("Only signing fills in a signature."))
             if IDENTITY_FIELDS & vals.keys():
                 self._pan_check_draft()
@@ -204,11 +215,13 @@ class SignOcaRequestSigner(models.Model):
         info = super(SignOcaRequestSigner, signer).get_info(access_token=access_token)
         request = signer.request_id
         info["partner"]["pan_date"] = signer._pan_today()
+        if signer._pan_is_unknown():
+            info["partner"]["name"] = signer.pan_typed_name
         info["pan_sign"] = {
             "document": request.name,
             "company": request.company_id.name,
             "requested_by": request.user_id.name,
-            "signer": signer.partner_id.name,
+            "signer": info["partner"]["name"],
             # Not filled in on the page: the signer types these in letters it can print.
             "unprintable": [
                 key
@@ -250,12 +263,25 @@ class SignOcaRequestSigner(models.Model):
             raise UserError(stopped)
         if not signer.pan_email:
             signer.pan_email = signer.partner_id.email
-        if by := own(self.env, "pan_in_person_by"):
-            signer.pan_in_person_by = by
         signer = signer.with_context(
             pan_sheets=pdf_pages.sheets(request._pan_document())
         )
         items = signer._pan_clean_items(items)
+        if signer.pan_extra_auth and request.state == "0_sent" and not signer.signed_on:
+            # Nobody is asked for a code while the fields are not right yet.
+            for item in items.values():
+                signer._check_signable(item)
+            answer = self.env.context.get("pan_extra")
+            step = signer._pan_auth()._pan_step(
+                signer, answer if isinstance(answer, dict) else {}
+            )
+            if step is not True:
+                # Not signed. Returned, because an error would undo the count of tries.
+                return {"pan_extra": dict(step, method=signer.pan_extra_auth)}
+        # Not earlier: who stops at the extra step may still sign from their own mail.
+        if by := own(self.env, "pan_in_person_by"):
+            signer.pan_in_person_by = by
+        signer._pan_take_typed_name()
         result = super(SignOcaRequestSigner, signer).action_sign(
             items,
             access_token=access_token,

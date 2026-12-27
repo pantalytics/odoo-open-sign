@@ -11,7 +11,7 @@ from markupsafe import Markup
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.orm.models import NO_ACCESS
-from odoo.tools import consteq, format_datetime
+from odoo.tools import consteq
 
 from . import languages, pdf_pages
 from .own_context import Own, own
@@ -109,12 +109,6 @@ class SignOcaRequest(models.Model):
         return super()._ensure_draft()
 
     # -- schedule ----------------------------------------------------------
-
-    def _pan_moment(self, moment, reader=None):
-        user = reader or self.env.user
-        return format_datetime(
-            self.env, moment, tz=user.tz or "UTC", dt_format="medium"
-        )
 
     def _pan_schedule(self, moment, message=""):
         """It leaves at this moment, sent by the cron as its sender. Checked now, so the
@@ -535,7 +529,8 @@ class SignOcaRequestSigner(models.Model):
         self.request_id.check_access("write")
         if request.user_id != self.env.user:
             raise AccessError(_("Only whoever sent this can replace a signer."))
-        if not request.pan_may_replace:
+        # On a public link the one signer is who asked for the copy.
+        if not request.pan_may_replace or request.pan_share_id:
             raise UserError(_("The signers of this request are fixed."))
         if (
             request.state != "0_sent"
@@ -570,8 +565,15 @@ class SignOcaRequestSigner(models.Model):
                 "partner_id": partner.id,
                 "role_id": old.role_id.id,
                 "pan_sequence": old.pan_sequence,
+                "pan_extra_auth": old.pan_extra_auth,
             }
         )
+        if new.pan_extra_auth:
+            # What the first one had to show, the next one has to show as well.
+            method = new._pan_auth()
+            if problem := method._pan_problem(new):
+                raise UserError(problem)
+            method._pan_prepare(new)
         old.write(
             {
                 "pan_replaced_on": fields.Datetime.now(),

@@ -36,6 +36,9 @@
             <p t-if="signer._pan_next_here()">
                 <a class="btn btn-primary o_pan_sign_next" t-attf-href="/pan_sign/in_person/{{ document.id }}">Next signatory</a>
             </p>
+            <p t-elif="here">
+                <a class="btn btn-secondary o_pan_sign_back" t-attf-href="/odoo/sign.oca.request/{{ document.id }}">Back to Odoo</a>
+            </p>
             <p t-if="document.pan_redirect_url and not here" class="mt-3">
                 <a class="btn btn-secondary o_pan_sign_continue" rel="noreferrer noopener" t-att-href="document.pan_redirect_url">Continue</a>
             </p>
@@ -81,6 +84,57 @@
                 <p>Open the link in the last mail you got about this document.</p>
             </t>
         </t>
+    </template>
+    <template id="portal_share">
+        <t t-call="web.frontend_layout">
+            <t t-set="html_data" t-value="{'lang': (request.env.lang or 'en_US').replace('_', '-')}" />
+            <t t-set="title" t-value="share.template_id.name if share else None" />
+            <t t-set="no_header" t-value="True" />
+            <t t-set="no_footer" t-value="True" />
+            <t t-set="no_livechat" t-value="True" />
+            <div class="container py-4 o_pan_sign_page o_pan_sign_share" style="max-width: 560px">
+                <img t-attf-src="/web/binary/company_logo?company={{ share.company_id.id if share else '' }}" alt="Logo" style="max-height: 48px" class="mb-4" />
+                <t t-if="not share or not share.template_id">
+                    <h2>This link does not work</h2>
+                </t>
+                <t t-elif="sent">
+                    <h2>Look in your mail</h2>
+                    <p>Your own link to sign <strong t-out="share.template_id.name" /> is on its way. Open it to read and sign the document.</p>
+                </t>
+                <t t-elif="share.state != 'open'">
+                    <h2 t-out="share.template_id.name" />
+                    <p>This link is not in use any more.</p>
+                </t>
+                <t t-else="">
+                    <h2 t-out="share.template_id.name" />
+                    <p><t t-out="share.company_id.name" /> asks for your signature. The document comes by mail.</p>
+                    <div t-if="error" class="alert alert-danger" role="alert" t-out="error" />
+                    <form method="post" data-captcha="pan_sign_share" t-attf-action="/pan_sign/share/{{ share.id }}/{{ share.access_token }}">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()" />
+                        <div class="mb-3">
+                            <label for="name" class="form-label">Name</label>
+                            <input id="name" name="name" class="form-control" required="required" maxlength="100" autocomplete="name" t-att-value="name" />
+                        </div>
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email</label>
+                            <input id="email" name="email" type="email" class="form-control" required="required" maxlength="254" autocomplete="email" t-att-value="email" />
+                        </div>
+                        <button type="submit" class="btn btn-primary">Send me the document</button>
+                    </form>
+                </t>
+            </div>
+        </t>
+    </template>
+    <template id="mail_share">
+        <div style="margin: 0; padding: 0;">
+            <p>Hello,</p>
+            <p>This address was filled in on a page of <t t-out="request.company_id.name" />.</p>
+            <p>Document to sign: <strong t-out="request.name" /></p>
+            <p style="margin: 24px 0;">
+                <a t-att-href="link" style="padding: 10px 18px; border-radius: 4px; background-color: #5b58d8; color: #ffffff; text-decoration: none;">Review and sign</a>
+            </p>
+            <p style="color: #6b7280; font-size: 12px;">Was it not you? Then you can ignore this mail. This link is personal: do not forward it.</p>
+        </div>
     </template>
     <template id="portal_refuse">
         <t t-call="pan_sign.portal_page">

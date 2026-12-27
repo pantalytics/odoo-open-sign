@@ -217,6 +217,24 @@
         <field name="model_id" ref="model_pan_sign_document" />
         <field name="domain_force">['|', ('request_id', '=', False), ('request_id.company_id', 'in', company_ids)]</field>
     </record>
+    <!-- Who has a public link can give it away: it is for its maker. -->
+    <record id="rule_share_own" model="ir.rule">
+        <field name="name">Sign public link: your own</field>
+        <field name="model_id" ref="model_pan_sign_share" />
+        <field name="domain_force">[('user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('sign_oca.sign_oca_group_user'))]" />
+    </record>
+    <record id="rule_share_all" model="ir.rule">
+        <field name="name">Sign public link: all</field>
+        <field name="model_id" ref="model_pan_sign_share" />
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('sign_oca.sign_oca_group_manager'))]" />
+    </record>
+    <record id="rule_share_company" model="ir.rule">
+        <field name="name">Sign public link: company</field>
+        <field name="model_id" ref="model_pan_sign_share" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
     <!-- What sign_oca itself opens to its users is closed: see models/ir_rule.py. -->
     <function model="ir.rule" name="_pan_sign_only_ours" />
 </odoo>

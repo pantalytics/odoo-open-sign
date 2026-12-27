@@ -130,6 +130,7 @@
                 <attribute name="string">Signer</attribute>
             </xpath>
             <xpath expr="//field[@name='record_ref']" position="after">
+                <field name="pan_share_id" invisible="not pan_share_id" options="{'no_open': True}" />
                 <field name="pan_tag_ids" widget="many2many_tags" options="{'color_field': 'color'}" />
                 <field name="pan_valid_until" readonly="state not in ('1_draft', '0_sent') or pan_scheduled_on" />
                 <field name="pan_batch" invisible="not pan_batch" />
@@ -143,6 +144,7 @@
                 <field name="pan_in_person_by" optional="hide" />
                 <field name="pan_refused_on" optional="hide" />
                 <field name="pan_identified_by" optional="hide" />
+                <field name="pan_typed_name" optional="hide" />
                 <button
                     name="action_pan_replace"
                     type="object"

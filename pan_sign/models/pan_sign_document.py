@@ -274,13 +274,17 @@ class SignOcaRequest(models.Model):
     def _pan_download_document(self, document):
         """One of the documents, cut from the file that everyone signed."""
         self.ensure_one()
-        _name, pdf = self._pan_download()
+        pdf = self._pan_cut(document)
         name = document.name
         if self.state == "2_signed":
             name = self._pan_signed_name(name)
         else:
             name = f"{name}.pdf"
-        return name, pdf_pages.cut(pdf, document.first_page, document.last_page)
+        return name, pdf
+
+    def _pan_cut(self, document):
+        _name, pdf = self._pan_download()
+        return pdf_pages.cut(pdf, document.first_page, document.last_page)
 
 
 class SignOcaTemplate(models.Model):

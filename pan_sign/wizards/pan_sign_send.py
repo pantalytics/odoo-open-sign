@@ -127,6 +127,7 @@ class PanSignSend(models.TransientModel):
                         "role_id": role.id,
                         "partner_id": partner.id if partner else False,
                         "sequence": number,
+                        "pan_extra_auth": role.sudo().pan_extra_auth,
                     }
                 )
             )
@@ -422,6 +423,7 @@ class PanSignSend(models.TransientModel):
                         "partner_id": line.partner_id.id,
                         "role_id": line.role_id.id,
                         "pan_sequence": number,
+                        "pan_extra_auth": line.pan_extra_auth,
                     }
                 )
                 for number, line in enumerate(signers, 1)
@@ -491,6 +493,7 @@ class PanSignSend(models.TransientModel):
                             "partner_id": s.partner_id.id,
                             "role_id": role.id,
                             "pan_sequence": number,
+                            "pan_extra_auth": s.pan_extra_auth,
                         }
                     )
                     for number, (s, role) in enumerate(
@@ -548,3 +551,8 @@ class PanSignSendSigner(models.TransientModel):
     role_id = fields.Many2one("sign.oca.role", string="Role", readonly=True)
     partner_id = fields.Many2one("res.partner", string="Signer")
     email = fields.Char(related="partner_id.email")
+    pan_extra_auth = fields.Selection(
+        [],
+        string="Extra step",
+        help="What this signer shows next to the link in the mail.",
+    )

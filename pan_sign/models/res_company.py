@@ -6,6 +6,12 @@ from .sign_oca_request_send import check_https
 class ResCompany(models.Model):
     _inherit = "res.company"
 
+    pan_signature_frame = fields.Boolean(
+        string="Frame with hash",
+        prefetch=False,
+        help="The finished PDF shows a frame around each signature, with the start of "
+        "its hash. The audit trail has the whole hash.",
+    )
     pan_sign_terms = fields.Boolean(
         string="Terms and conditions in the invitation",
         prefetch=False,
