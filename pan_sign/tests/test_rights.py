@@ -276,8 +276,8 @@ class TestRights(RightsCase, TransactionCase):
         values = {"name": "Forged", "data": base64.b64encode(self.pdf)}
         with self.assertRaises(AccessError):
             Request.create(dict(values, state="2_signed"))
-        with self.assertRaises(AccessError):
-            Request.with_context(default_state="2_signed").create(values)
+        forged = Request.with_context(default_state="2_signed").create(values)
+        self.assertEqual(forged.state, "1_draft")
         signed = {
             "partner_id": self.sam.partner_id.id,
             "role_id": self.signer.role_id.id,
@@ -352,3 +352,55 @@ class TestLink(RightsCase, SignerCase, HttpCase):
         )
         self.assertTrue(event.ip)
         self.assertNotEqual(event.ip, "203.0.113.9")
+
+
+@tagged("post_install", "-at_install")
+class TestOwnSignature(RightsCase, TransactionCase):
+    def test_nobody_reads_or_replaces_a_signature_through_its_file(self):
+        """Odoo lets the administrator of the settings pass by the field."""
+        picture = base64.b64encode(b"x")
+        system = new_test_user(self.env, "rights_system", "base.group_system")
+        for field in ("pan_sign_signature", "pan_sign_initials"):
+            self.sam.sudo()[field] = signature_png().partition(",")[2]
+            files = self.env["ir.attachment"]
+            theirs = [
+                ("res_model", "=", "res.users"),
+                ("res_field", "=", field),
+                ("res_id", "=", self.sam.id),
+            ]
+            file = files.search(theirs)
+            self.assertTrue(file)
+            for user in (system, self.sam):
+                own = file.with_user(user)
+                for call in (
+                    lambda own=own: own.read(["datas"]),
+                    lambda own=own: own.write({"datas": picture}),
+                    lambda own=own: own.write({"res_field": False}),
+                    lambda own=own: own.copy({"res_field": False}),
+                    own.unlink,
+                    lambda user=user, field=field: files.with_user(user).create(
+                        {
+                            "name": field,
+                            "res_model": "res.users",
+                            "res_id": user.id,
+                            "res_field": field,
+                            "datas": picture,
+                        }
+                    ),
+                ):
+                    with self.assertRaises(AccessError):
+                        call()
+                self.assertFalse(files.with_user(user).search(theirs))
+                loose = files.with_user(user).create({"name": "x", "datas": picture})
+                with self.assertRaises(AccessError):
+                    loose.write(
+                        {
+                            "res_model": "res.users",
+                            "res_id": self.sam.id,
+                            "res_field": field,
+                        }
+                    )
+            # A list of files by their id still opens.
+            loose = files.create({"name": "y", "datas": picture})
+            found = files.with_user(system).search([("id", "in", (file | loose).ids)])
+            self.assertEqual(found, loose)

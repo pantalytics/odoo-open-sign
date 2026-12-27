@@ -6,7 +6,7 @@ set -euo pipefail
 base="${BASE_REF:-origin/main}"
 ver() { python3 -c "import ast,sys;print(ast.literal_eval(sys.stdin.read())['version'])"; }
 status=0
-for module in pan_sign pan_sign_sale; do
+for module in pan_sign pan_sign_sale pan_sign_certificate pan_sign_sms; do
   if git diff --quiet "$base" -- "$module"; then echo "$module unchanged."; continue; fi
   new="$(ver < "$module/__manifest__.py")"
   old="$(git show "$base:$module/__manifest__.py" 2>/dev/null | ver 2>/dev/null || echo none)"

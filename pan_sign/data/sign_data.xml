@@ -8,6 +8,30 @@
         <field name="field_type">text</field>
         <field name="default_value">pan_date</field>
     </record>
+    <record id="sign_field_textarea" model="sign.oca.field" forcecreate="0">
+        <field name="name">Multiline Text</field>
+        <field name="field_type">pan_textarea</field>
+    </record>
+    <record id="sign_field_selection" model="sign.oca.field" forcecreate="0">
+        <field name="name">Selection</field>
+        <field name="field_type">pan_selection</field>
+    </record>
+    <record id="sign_field_radio" model="sign.oca.field" forcecreate="0">
+        <field name="name">Radio Buttons</field>
+        <field name="field_type">pan_radio</field>
+    </record>
+    <record id="sign_field_initial" model="sign.oca.field" forcecreate="0">
+        <field name="name">Initials</field>
+        <field name="field_type">pan_initial</field>
+    </record>
+    <record id="sign_field_strikethrough" model="sign.oca.field" forcecreate="0">
+        <field name="name">Strikethrough</field>
+        <field name="field_type">pan_strikethrough</field>
+    </record>
+    <record id="sign_field_stamp" model="sign.oca.field" forcecreate="0">
+        <field name="name">Stamp</field>
+        <field name="field_type">pan_stamp</field>
+    </record>
     <!-- sign_oca keeps a signer's fields apart by role, so each signer gets one of these. -->
     <record id="sign_role_signer_1" model="sign.oca.role" forcecreate="0">
         <field name="name">Signer 1</field>

@@ -33,6 +33,7 @@ PAGE_BLOCK_TOP = 22.0
 PAGE_BLOCK_HEIGHT = 19.0
 # The default value of a field that gets the day of signing.
 DATE = "pan_date"
+ALIGN = {"left": 0, "center": 1, "right": 2}
 MAX_SIGNERS = 4
 
 
@@ -245,6 +246,26 @@ def checked_page_count(env, pdf_bytes):
     return pages
 
 
+def drawing(box, paint):
+    """A page of this size with what ``paint`` puts on it."""
+    buf = BytesIO()
+    can = canvas.Canvas(buf, pagesize=(float(box.width), float(box.height)))
+    paint(can)
+    can.save()
+    return PdfReader(buf).pages[0]
+
+
+def place_of(item, box):
+    """Left, bottom, width and height of a field on a page of this size."""
+    wide, high = float(box.width), float(box.height)
+    return (
+        item["position_x"] / 100 * wide,
+        (100 - item["position_y"] - item["height"]) / 100 * high,
+        item["width"] / 100 * wide,
+        item["height"] / 100 * high,
+    )
+
+
 def page_layout(index):
     """The three fields of signer ``index`` on the signature page."""
     top = PAGE_BLOCK_TOP + index * PAGE_BLOCK_HEIGHT
@@ -268,6 +289,90 @@ def last_page_layout(index):
         "name": {"position_x": left, "position_y": 89, "width": 22, "height": 3},
         "date": {"position_x": left, "position_y": 93, "width": 22, "height": 3},
     }
+
+
+def draw_on(pdf_bytes, drawings):
+    """The PDF with something drawn on some of its pages. ``drawings`` is a dict of a
+    page number and a function that gets a canvas and the size of the page as shown."""
+    reader = PdfReader(BytesIO(pdf_bytes), strict=False)
+    writer = PdfWriter()
+    for number, page in enumerate(reader.pages, 1):
+        if number in drawings:
+            sheet = Sheet.of(page)
+            width, height = float(sheet.box.width), float(sheet.box.height)
+            buf = BytesIO()
+            can = canvas.Canvas(buf, pagesize=(width, height))
+            drawings[number](can, width, height)
+            can.showPage()
+            can.save()
+            page.mergePage(sheet.place(PdfReader(buf).pages[0]))
+        writer.addPage(page)
+    out = BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def bottom_line(pdf_bytes, text):
+    """The PDF with a small line at the bottom of the first page, and where it is."""
+    size, left, bottom = 6, 14, 6
+    text = shown(text)
+    placed = []
+
+    def line(can, width, _height):
+        fits = size * min(
+            1, (width - 2 * left) / max(can.stringWidth(text, font(), size), 1)
+        )
+        can.setFont(font(), fits)
+        can.setFillGray(0.35)
+        can.drawString(left, bottom, text)
+        placed.append(can.stringWidth(text, font(), fits))
+
+    sheet = sheets(pdf_bytes)[0]
+    result = draw_on(pdf_bytes, {1: line})
+    a, b, c, d, e, f = sheet.matrix
+    corners = [
+        (a * x + c * y + e, b * x + d * y + f)
+        for x, y in ((left, bottom - 2), (left + placed[0], bottom + size))
+    ]
+    xs, ys = zip(*corners, strict=True)
+    return result, (min(xs), min(ys), max(xs), max(ys))
+
+
+def draw_frames(pdf_bytes, frames):
+    """A bracket at the left of each signature, open at the right so that nothing of the
+    document is covered, with the words and the code on top: below is where the line to
+    sign on is. ``frames`` is a list of (item, words, code)."""
+    by_page = {}
+    for item, words, code_ in frames:
+        by_page.setdefault(item["page"], []).append((item, words, code_))
+    size, gap, tick = 5, 2, 6
+
+    def draw(found):
+        def on(can, width, height):
+            can.setStrokeGray(0.45)
+            can.setFillGray(0.35)
+            can.setLineWidth(0.7)
+            can.setFont(font(), size)
+            for item, words, code_ in found:
+                left = max(item["position_x"] / 100 * width - gap, 1)
+                bottom = (100 - item["position_y"] - item["height"]) / 100 * height
+                bottom = max(bottom - gap, size / 2)
+                top = (100 - item["position_y"]) / 100 * height + gap
+                top = min(top, height - size)
+                path = can.beginPath()
+                path.moveTo(left + tick, top)
+                path.lineTo(left + 2, top)
+                path.curveTo(left, top, left, top, left, top - 2)
+                path.lineTo(left, bottom + 2)
+                path.curveTo(left, bottom, left, bottom, left + 2, bottom)
+                path.lineTo(left + tick, bottom)
+                can.drawPath(path)
+                line = shown(f"{words}  {code_}...")
+                can.drawString(left + tick + 1, top - size / 3, line)
+
+        return on
+
+    return draw_on(pdf_bytes, {page: draw(found) for page, found in by_page.items()})
 
 
 def signature_page(title, signers, labels):
@@ -390,3 +495,14 @@ def audit_trail_page(heading, facts, signers, events, labels):
     can.showPage()
     can.save()
     return buf.getvalue()
+
+
+def cut(pdf_bytes, first, last):
+    """These pages on their own, as they are."""
+    reader = PdfReader(BytesIO(pdf_bytes))
+    writer = PdfWriter()
+    for page in reader.pages[first - 1 : last]:
+        writer.addPage(page)
+    out = BytesIO()
+    writer.write(out)
+    return out.getvalue()

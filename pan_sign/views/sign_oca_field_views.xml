@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="sign_oca_field_form_view" model="ir.ui.view" forcecreate="0">
+        <field name="name">sign.oca.field.form (in pan_sign)</field>
+        <field name="model">sign.oca.field</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_field_form_view" />
+        <field name="arch" type="xml">
+            <field name="field_type" position="after">
+                <field name="pan_placeholder" invisible="field_type in ('check', 'pan_radio', 'pan_strikethrough')" />
+                <field name="pan_tip" placeholder="e.g. Sign here" />
+            </field>
+            <xpath expr="//sheet/group" position="after">
+                <group invisible="field_type not in ('text', 'pan_textarea')">
+                    <field name="pan_model" invisible="1" />
+                    <field name="pan_link" />
+                    <field
+                        name="pan_model_id"
+                        options="{'no_create': True, 'no_open': True}"
+                        invisible="pan_link != 'record'"
+                        required="pan_link == 'record'"
+                    />
+                    <field
+                        name="pan_path"
+                        widget="field_selector"
+                        options="{'model': 'pan_model', 'follow_relations': True}"
+                        invisible="not pan_model"
+                        required="pan_link"
+                    />
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="sign_oca_field_tree_view" model="ir.ui.view" forcecreate="0">
+        <field name="name">sign.oca.field.list (in pan_sign)</field>
+        <field name="model">sign.oca.field</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_field_tree_view" />
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="field_type" />
+                <field name="pan_link" optional="show" />
+            </field>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.form (in pan_sign_certificate)</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="pan_sign.res_config_settings_view_form" />
+        <field name="arch" type="xml">
+            <xpath expr="//setting[@id='pan_signature_frame']" position="after">
+                <setting id="pan_seal" company_dependent="1" help="A PDF reader shows it when a signed document was changed" groups="base.group_system">
+                    <field name="pan_seal" />
+                    <div class="content-group" invisible="not pan_seal">
+                        <div class="row mt16">
+                            <label for="pan_seal_certificate_id" class="col-lg-4 o_light_label" />
+                            <field name="pan_seal_certificate_id" required="pan_seal" />
+                        </div>
+                        <div class="row" invisible="not pan_seal_certificate_id">
+                            <label for="pan_seal_date_end" class="col-lg-4 o_light_label" />
+                            <field name="pan_seal_date_end" widget="date" />
+                        </div>
+                        <div class="row" invisible="not pan_seal_certificate_id">
+                            <label for="pan_seal_serial" class="col-lg-4 o_light_label" />
+                            <field name="pan_seal_serial" class="text-break" />
+                        </div>
+                        <div class="mt8">
+                            <field name="pan_seal_visible" />
+                            <label for="pan_seal_visible" class="o_light_label" />
+                        </div>
+                        <div class="alert alert-warning mt-2 mb-0" role="alert" invisible="not pan_seal_problem">
+                            <field name="pan_seal_problem" />
+                        </div>
+                    </div>
+                </setting>
+            </xpath>
+        </field>
+    </record>
+</odoo>

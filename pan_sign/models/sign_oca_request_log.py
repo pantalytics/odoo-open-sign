@@ -3,6 +3,8 @@ from odoo.exceptions import AccessError
 from odoo.http import request as http_request
 from odoo.orm.models import NO_ACCESS
 
+from .own_context import own
+
 
 def keep(records):
     """On uninstall: the events stay in the log, under the name they were stored with."""
@@ -10,12 +12,15 @@ def keep(records):
 
 # About who a mail went to, by whoever sent it.
 SENT = ("pan_sent", "pan_reminder")
+# About a signer as well, and done by whoever sent the request.
+BY_SENDER = (*SENT, "pan_in_person", "pan_replaced")
 
 
 class SignOcaRequestLog(models.Model):
     """What happened to a request. Events are added by the module, never changed."""
 
-    _inherit = "sign.oca.request.log"
+    _name = "sign.oca.request.log"
+    _inherit = ["sign.oca.request.log", "pan.sign.closed"]
     _order = "date, id"
 
     action = fields.Selection(
@@ -27,6 +32,14 @@ class SignOcaRequestLog(models.Model):
             ("pan_changed", "Changed"),
             ("pan_refused", "Refused"),
             ("pan_expired", "Expired"),
+            ("pan_scheduled", "Scheduled"),
+            ("pan_unscheduled", "Schedule cancelled"),
+            ("pan_not_sent", "Not sent"),
+            ("pan_attachment", "Attachment sent along"),
+            ("pan_copy", "Copy sent"),
+            ("pan_in_person", "Device handed over"),
+            ("pan_replaced", "Signer replaced"),
+            ("pan_shared", "Asked for on a public link"),
         ],
         ondelete={
             "pan_sent": keep,
@@ -36,6 +49,14 @@ class SignOcaRequestLog(models.Model):
             "pan_changed": keep,
             "pan_refused": keep,
             "pan_expired": keep,
+            "pan_scheduled": keep,
+            "pan_unscheduled": keep,
+            "pan_not_sent": keep,
+            "pan_attachment": keep,
+            "pan_copy": keep,
+            "pan_in_person": keep,
+            "pan_replaced": keep,
+            "pan_shared": keep,
         },
     )
     uid = fields.Many2one(ondelete="restrict")
@@ -49,6 +70,9 @@ class SignOcaRequestLog(models.Model):
         help="The hash the Sign app used before kept with this event.",
     )
 
+    def _pan_closed_fields(self):
+        return self._fields.keys()
+
     def _pan_check_append_only(self):
         if not self.env.su:
             raise AccessError(
@@ -61,7 +85,7 @@ class SignOcaRequestLog(models.Model):
         if http_request and hasattr(http_request, "httprequest"):
             agent = (http_request.httprequest.user_agent.string or "")[:255]
             for vals in vals_list:
-                by_odoo = self.env.context.get("pan_by_odoo")
+                by_odoo = own(self.env, "pan_by_odoo")
                 vals.setdefault("pan_user_agent", False if by_odoo else agent)
                 # The signing link runs as superuser: write down who was logged in.
                 if (
@@ -87,10 +111,15 @@ class SignOcaRequestLog(models.Model):
         self._pan_check_append_only()
         return super().unlink()
 
+    def _pan_note_on_paper(self):
+        """The details as every signer reads them in the audit trail."""
+        self.ensure_one()
+        return self.pan_note
+
     def _pan_who(self):
         """The signer or user of an event, and the login when that is someone else's."""
         self.ensure_one()
-        if self.action in SENT:
+        if self.action in BY_SENDER:
             return self.partner_id.name or ""
         partner = self.signer_id.partner_id or self.partner_id
         name = partner.name or ""

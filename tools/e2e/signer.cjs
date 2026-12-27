@@ -326,8 +326,11 @@ const blue = (r, g, b) => b - Math.max(r, g) > 40;
                 await odoo.call("sign.oca.request", "action_send", [[request]]);
                 await open(page, await link(odoo, signer));
                 const next = signFrame(page).locator(".o_sign_sign_item_navigator");
+                // It goes to what has to be filled in: past the box, to the signature.
                 await next.click();
-                await page.waitForTimeout(1500);
+                await page.locator(".modal").waitFor();
+                await page.keyboard.press("Escape");
+                await page.locator(".modal").waitFor({state: "detached"});
                 const box = signFrame(page).locator(".o_sign_oca_field input[type=checkbox]");
                 check(!(await box.isChecked()), "Next ticked the box for the signer");
                 await box.click();
