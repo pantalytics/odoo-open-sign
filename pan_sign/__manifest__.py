@@ -16,6 +16,8 @@
         "views/menus.xml",
         "views/sign_oca_request_views.xml",
         "views/sign_oca_template_views.xml",
+        "views/pan_sign_share_views.xml",
+        "views/res_config_settings_views.xml",
         "wizards/pan_sign_send_views.xml",
         "templates/portal.xml",
     ],

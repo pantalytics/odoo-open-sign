@@ -72,6 +72,7 @@
                 <attribute name="string">Signer</attribute>
             </xpath>
             <xpath expr="//field[@name='record_ref']" position="after">
+                <field name="pan_share_id" invisible="not pan_share_id" options="{'no_open': True}" />
                 <field name="pan_tag_ids" widget="many2many_tags" options="{'color_field': 'color'}" />
                 <field name="pan_valid_until" readonly="state not in ('1_draft', '0_sent')" />
             </xpath>
@@ -82,6 +83,7 @@
                 <field name="pan_email" optional="show" />
                 <field name="pan_refused_on" optional="hide" />
                 <field name="pan_identified_by" optional="hide" />
+                <field name="pan_typed_name" optional="hide" />
             </xpath>
             <xpath expr="//field[@name='signer_ids']" position="after">
                 <group invisible="not pan_managed" string="Sending">

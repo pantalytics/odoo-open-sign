@@ -270,6 +270,90 @@ def last_page_layout(index):
     }
 
 
+def draw_on(pdf_bytes, drawings):
+    """The PDF with something drawn on some of its pages. ``drawings`` is a dict of a
+    page number and a function that gets a canvas and the size of the page as shown."""
+    reader = PdfReader(BytesIO(pdf_bytes), strict=False)
+    writer = PdfWriter()
+    for number, page in enumerate(reader.pages, 1):
+        if number in drawings:
+            sheet = Sheet.of(page)
+            width, height = float(sheet.box.width), float(sheet.box.height)
+            buf = BytesIO()
+            can = canvas.Canvas(buf, pagesize=(width, height))
+            drawings[number](can, width, height)
+            can.showPage()
+            can.save()
+            page.mergePage(sheet.place(PdfReader(buf).pages[0]))
+        writer.addPage(page)
+    out = BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def bottom_line(pdf_bytes, text):
+    """The PDF with a small line at the bottom of the first page, and where it is."""
+    size, left, bottom = 6, 14, 6
+    text = shown(text)
+    placed = []
+
+    def line(can, width, _height):
+        fits = size * min(
+            1, (width - 2 * left) / max(can.stringWidth(text, font(), size), 1)
+        )
+        can.setFont(font(), fits)
+        can.setFillGray(0.35)
+        can.drawString(left, bottom, text)
+        placed.append(can.stringWidth(text, font(), fits))
+
+    sheet = sheets(pdf_bytes)[0]
+    result = draw_on(pdf_bytes, {1: line})
+    a, b, c, d, e, f = sheet.matrix
+    corners = [
+        (a * x + c * y + e, b * x + d * y + f)
+        for x, y in ((left, bottom - 2), (left + placed[0], bottom + size))
+    ]
+    xs, ys = zip(*corners, strict=True)
+    return result, (min(xs), min(ys), max(xs), max(ys))
+
+
+def draw_frames(pdf_bytes, frames):
+    """A bracket at the left of each signature, open at the right so that nothing of the
+    document is covered, with ``words`` on top and ``code`` below. ``frames`` is a list
+    of (item, words, code)."""
+    by_page = {}
+    for item, words, code_ in frames:
+        by_page.setdefault(item["page"], []).append((item, words, code_))
+    size, gap, tick = 5, 2, 6
+
+    def draw(found):
+        def on(can, width, height):
+            can.setStrokeGray(0.45)
+            can.setFillGray(0.35)
+            can.setLineWidth(0.7)
+            can.setFont(font(), size)
+            for item, words, code_ in found:
+                left = max(item["position_x"] / 100 * width - gap, 1)
+                bottom = (100 - item["position_y"] - item["height"]) / 100 * height
+                bottom = max(bottom - gap, size / 2)
+                top = (100 - item["position_y"]) / 100 * height + gap
+                top = min(top, height - size)
+                path = can.beginPath()
+                path.moveTo(left + tick, top)
+                path.lineTo(left + 2, top)
+                path.curveTo(left, top, left, top, left, top - 2)
+                path.lineTo(left, bottom + 2)
+                path.curveTo(left, bottom, left, bottom, left + 2, bottom)
+                path.lineTo(left + tick, bottom)
+                can.drawPath(path)
+                can.drawString(left + tick + 1, top - size / 3, shown(words))
+                can.drawString(left + tick + 1, bottom - size / 3, f"{code_}...")
+
+        return on
+
+    return draw_on(pdf_bytes, {page: draw(found) for page, found in by_page.items()})
+
+
 def signature_page(title, signers, labels):
     """One A4 page with a labelled block per signer.
 

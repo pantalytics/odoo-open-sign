@@ -282,6 +282,7 @@ class PanSignSend(models.TransientModel):
                             "partner_id": s.partner_id.id,
                             "role_id": role.id,
                             "pan_sequence": number,
+                            "pan_extra_auth": s.pan_extra_auth,
                         }
                     )
                     for number, (s, role) in enumerate(
@@ -329,3 +330,8 @@ class PanSignSendSigner(models.TransientModel):
     sequence = fields.Integer(default=10)
     partner_id = fields.Many2one("res.partner", string="Signer", required=True)
     email = fields.Char(related="partner_id.email")
+    pan_extra_auth = fields.Selection(
+        [],
+        string="Extra step",
+        help="What this signer shows next to the link in the mail.",
+    )

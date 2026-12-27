@@ -9,6 +9,9 @@
                 <attribute name="name">action_pan_send</attribute>
                 <attribute name="type">object</attribute>
             </xpath>
+            <div name="button_box" position="inside">
+                <button name="action_pan_share" type="object" string="Share Link" icon="fa-link" invisible="not pan_can_edit or not active" groups="sign_oca.sign_oca_group_user" />
+            </div>
             <button name="configure" position="attributes">
                 <attribute name="groups">sign_oca.sign_oca_group_user</attribute>
                 <attribute name="invisible">not pan_can_edit</attribute>
@@ -28,6 +31,10 @@
             <page name="items" position="after">
                 <page name="pan_message" string="Message">
                     <field name="pan_message" placeholder="A note for the signers (optional)" />
+                </page>
+                <page name="pan_shares" string="Public Links" invisible="not pan_share_ids">
+                    <field name="active" invisible="1" />
+                    <field name="pan_share_ids" readonly="1" />
                 </page>
             </page>
         </field>

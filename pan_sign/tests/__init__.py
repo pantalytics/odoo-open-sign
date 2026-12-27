@@ -1,6 +1,7 @@
 from . import (
     test_dutch,
     test_evidence,
+    test_frame,
     test_links,
     test_mail_problem,
     test_menu_icon,
@@ -9,6 +10,7 @@ from . import (
     test_refuse,
     test_rights,
     test_send,
+    test_share,
     test_signer_flow,
     test_templates,
     test_upgrade,

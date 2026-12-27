@@ -11,6 +11,26 @@ class SignOcaRequest(models.Model):
 
     _inherit = "sign.oca.request"
 
+    def _pan_how_identified(self):
+        _ = self.env._
+        if self.pan_share_id:
+            text = _(
+                "The signer typed a name and an email address on a public page. Nobody checked the name. A personal link was sent to that address. Whoever opens it can sign."
+            )
+        else:
+            text = _(
+                "A personal link sent to the signer's email address. Whoever opens it can sign."
+            )
+        rows = [(_("How signers were identified"), text)]
+        for signer in self.signer_ids.filtered("pan_identified_by"):
+            shown = f"{signer.partner_id.name}: {signer.pan_identified_by}"
+            rows.append((_("Extra step"), shown))
+        return rows
+
+    def _pan_audit_facts(self):
+        """More facts for the audit trail, by a bridge module: (label, text)."""
+        return []
+
     def _pan_audit_trail_pdf(self):
         self = self._pan_for_everyone()
         _ = self.env._
@@ -41,12 +61,15 @@ class SignOcaRequest(models.Model):
                     "Simple electronic signature (eIDAS, Regulation (EU) No 910/2014, art. 3(10))"
                 ),
             ),
-            (
-                _("How signers were identified"),
-                _(
-                    "A personal link sent to the signer's email address. Whoever opens it can sign."
-                ),
+            *self._pan_how_identified(),
+            *(
+                (
+                    _("Signature SHA-256"),
+                    f"{signer.partner_id.name}: {signer.inalterable_hash}",
+                )
+                for signer in self.signer_ids.filtered("inalterable_hash")
             ),
+            *self._pan_audit_facts(),
         ]
         signer_rows = []
         for signer in self.signer_ids:
@@ -67,7 +90,10 @@ class SignOcaRequest(models.Model):
                 utc(log.date),
                 ": ".join(
                     str(p)
-                    for p in (actions.get(log.action, log.action), log.pan_note)
+                    for p in (
+                        actions.get(log.action, log.action),
+                        log._pan_note_on_paper(),
+                    )
                     if p
                 ),
                 log._pan_who(),
@@ -84,13 +110,41 @@ class SignOcaRequest(models.Model):
                 _("Browser"),
             ],
             "event_header": [_("When"), _("What"), _("Who"), _("IP")],
-            "footer": _(
-                "The hashes are of the files kept in Odoo: the document as sent, and the signed document before this page was added."
-            ),
+            "footer": self._pan_audit_footer(),
         }
         return pdf_pages.audit_trail_page(
             _("Audit trail"), facts, signer_rows, event_rows, labels
         )
+
+    def _pan_audit_footer(self):
+        _ = self.env._
+        if self.company_id.pan_signature_frame:
+            return _(
+                "The hashes are of the files kept in Odoo: the document as sent, and the signed document before the frames and this page were added."
+            )
+        return _(
+            "The hashes are of the files kept in Odoo: the document as sent, and the signed document before this page was added."
+        )
+
+    def _pan_finished_pdf(self, signed_pdf):
+        """The file everyone gets, made once. A seal goes over what this returns."""
+        if self.company_id.pan_signature_frame:
+            signed_pdf = self._pan_framed(signed_pdf)
+        return merge_pdf([signed_pdf, self._pan_audit_trail_pdf()])
+
+    def _pan_framed(self, signed_pdf):
+        """A frame around each signature with the start of its hash. Drawn at the end:
+        the hash is known after signing, and covers the document without the frame."""
+        signers = {s.role_id.id: s for s in self.signer_ids if s.inalterable_hash}
+        words = self._pan_for_everyone().env._("Signed with Sign Pro")
+        frames = [
+            (item, words, signers[item["role_id"]].inalterable_hash[:16].upper())
+            for item in (self.signatory_data or {}).values()
+            if item["field_type"] == "signature"
+            and item.get("value")
+            and item["role_id"] in signers
+        ]
+        return pdf_pages.draw_frames(signed_pdf, frames)
 
     def _pan_finalize(self):
         self.ensure_one()
@@ -105,7 +159,7 @@ class SignOcaRequest(models.Model):
             }
         )
         self._set_action_log("pan_completed")
-        final_pdf = merge_pdf([signed_pdf, self._pan_audit_trail_pdf()])
+        final_pdf = self._pan_finished_pdf(signed_pdf)
         self.sudo().write(
             {
                 "pan_signed_pdf": base64.b64encode(final_pdf),

@@ -30,6 +30,7 @@ STATUS_FIELDS = {
     "pan_record_digest",
     "pan_reminder_count",
     "pan_replaces_open",
+    "pan_share_id",
     "pan_signed_attachment_id",
     "pan_signed_hash",
     "pan_signed_pdf",
@@ -172,6 +173,15 @@ class SignOcaRequest(models.Model):
         help="The log and the signed document were made there and came along as they were.",
     )
 
+    pan_share_id = fields.Many2one(
+        "pan.sign.share",
+        string="Asked for on a link",
+        copy=False,
+        readonly=True,
+        index="btree_not_null",
+        ondelete="restrict",
+    )
+
     pan_can_edit = fields.Boolean(compute="_compute_pan_can_edit")
     pan_refusal = fields.Char(compute="_compute_pan_refusal", string="Refused by")
     pan_altered = fields.Char(compute="_compute_pan_altered", string="Altered")
@@ -256,11 +266,16 @@ class SignOcaRequest(models.Model):
 
     # -- what a user may change ------------------------------------------
 
+    def _pan_status_fields(self):
+        """Bridge modules add theirs."""
+        return STATUS_FIELDS
+
     @api.model_create_multi
     def create(self, vals_list):
         records = super().create(vals_list)
+        status = self._pan_status_fields() - {"state"}
         if not self.env.su and any(
-            r.state != "1_draft" or any(r[name] for name in STATUS_FIELDS - {"state"})
+            r.state != "1_draft" or any(r[name] for name in status)
             for r in records.sudo()
         ):
             raise AccessError(self.env._("A new request starts as a draft."))
@@ -268,7 +283,7 @@ class SignOcaRequest(models.Model):
 
     def write(self, vals):
         if not self.env.su:
-            if STATUS_FIELDS & vals.keys():
+            if self._pan_status_fields() & vals.keys():
                 raise AccessError(
                     self.env._("Send, sign or cancel a request to change its status.")
                 )
@@ -527,6 +542,8 @@ class SignOcaRequest(models.Model):
 
     def _pan_mail_text(self, signer, template):
         """From the mail template, or the document and its link when that was deleted."""
+        if signer.sudo()._pan_is_unknown():
+            return self._pan_share_mail_text(signer)
         if not template:
             url = signer.get_base_url() + signer.sudo().access_url
             return self.name, Markup('<p><a href="%s">%s</a></p>') % (url, self.name)
@@ -642,6 +659,11 @@ class SignOcaRequest(models.Model):
                     roles=", ".join(unknown.mapped("name")),
                 )
             )
+        for signer in signers:
+            if not (signer.pan_extra_auth or signer.role_id.pan_extra_auth):
+                continue
+            if problem := signer._pan_auth()._pan_problem(signer):
+                raise UserError(problem)
         if self._pan_is_expired():
             raise ValidationError(_("Valid until is in the past."))
         if changed := self._pan_record_changed():
@@ -700,6 +722,12 @@ class SignOcaRequest(models.Model):
             # Who has a login finds the link in the portal, before their turn as well.
             for signer in record.sudo().signer_ids:
                 signer._portal_ensure_token()
+                # What the role asks for cannot be left out by who sends.
+                signer.pan_extra_auth = (
+                    signer.pan_extra_auth or signer.role_id.pan_extra_auth
+                )
+                if signer.pan_extra_auth:
+                    signer._pan_auth()._pan_prepare(signer)
             signers = asked = record._pan_unsigned()
             for signer in signers.sudo():
                 signer.pan_email = signer.partner_id.email
