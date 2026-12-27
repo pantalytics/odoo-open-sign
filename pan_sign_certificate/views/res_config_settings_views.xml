@@ -21,9 +21,9 @@
                             <label for="pan_seal_serial" class="col-lg-4 o_light_label" />
                             <field name="pan_seal_serial" class="text-break" />
                         </div>
-                        <div class="row">
-                            <label for="pan_seal_visible" class="col-lg-4 o_light_label" />
+                        <div class="mt8">
                             <field name="pan_seal_visible" />
+                            <label for="pan_seal_visible" class="o_light_label" />
                         </div>
                         <div class="alert alert-warning mt-2 mb-0" role="alert" invisible="not pan_seal_problem">
                             <field name="pan_seal_problem" />

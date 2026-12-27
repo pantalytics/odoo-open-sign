@@ -319,8 +319,8 @@ def bottom_line(pdf_bytes, text):
 
 def draw_frames(pdf_bytes, frames):
     """A bracket at the left of each signature, open at the right so that nothing of the
-    document is covered, with ``words`` on top and ``code`` below. ``frames`` is a list
-    of (item, words, code)."""
+    document is covered, with the words and the code on top: below is where the line to
+    sign on is. ``frames`` is a list of (item, words, code)."""
     by_page = {}
     for item, words, code_ in frames:
         by_page.setdefault(item["page"], []).append((item, words, code_))
@@ -346,8 +346,8 @@ def draw_frames(pdf_bytes, frames):
                 path.curveTo(left, bottom, left, bottom, left + 2, bottom)
                 path.lineTo(left + tick, bottom)
                 can.drawPath(path)
-                can.drawString(left + tick + 1, top - size / 3, shown(words))
-                can.drawString(left + tick + 1, bottom - size / 3, f"{code_}...")
+                line = shown(f"{words}  {code_}...")
+                can.drawString(left + tick + 1, top - size / 3, line)
 
         return on
 
