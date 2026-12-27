@@ -311,6 +311,13 @@ class SignOcaRequest(models.Model):
         record.check_access("read")
         field = record._fields[last]
         record._check_field_access(field, "read")
+        if (
+            last in ("name", "display_name")
+            and record == signer.partner_id
+            and signer._pan_is_unknown()
+        ):
+            # Until they sign, the contact of a visitor is called by its address.
+            return signer.pan_typed_name
         value = record[last]
         env = record.env
         if field.type == "boolean":

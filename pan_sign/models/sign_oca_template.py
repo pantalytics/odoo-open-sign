@@ -178,9 +178,11 @@ class SignOcaTemplateGenerate(models.TransientModel):
     def _generate_vals(self):
         vals = super()._generate_vals()
         lines = self.signer_ids
-        sequence = {line.role_id.id: line.pan_sequence for line in lines}
+        line_of = {line.role_id.id: line for line in lines}
         for _command, _id, signer in vals["signer_ids"]:
-            signer["pan_sequence"] = sequence[signer["role_id"]]
+            line = line_of[signer["role_id"]]
+            signer["pan_sequence"] = line.pan_sequence
+            signer["pan_extra_auth"] = line.pan_extra_auth
         vals.update(self.template_id._pan_request_vals())
         return dict(vals, pan_in_order=self.pan_in_order)
 
@@ -190,3 +192,16 @@ class SignOcaTemplateGenerateSigner(models.TransientModel):
     _order = "pan_sequence, id"
 
     pan_sequence = fields.Integer(default=10)
+    pan_extra_auth = fields.Selection(
+        [],
+        string="Extra step",
+        compute="_compute_pan_extra_auth",
+        store=True,
+        readonly=False,
+        help="What this signer shows next to the link in the mail.",
+    )
+
+    @api.depends("role_id")
+    def _compute_pan_extra_auth(self):
+        for line in self:
+            line.pan_extra_auth = line.role_id.sudo().pan_extra_auth

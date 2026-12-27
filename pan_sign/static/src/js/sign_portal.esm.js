@@ -62,6 +62,12 @@ patch(SignOcaPdfPortal.prototype, {
             }
         }
     },
+    /** A module with an extra step asks for it here. `step` is what the server said,
+        `send(answer)` signs again with the answer and gives back the next step or the
+        action of who signed. Returns that action, or false when the signer stops. */
+    async panExtraStep(step) {
+        throw new Error(`No page for the extra step ${step.method}`);
+    },
     /** An error, such as a signature that cannot be read, leaves the button usable. */
     async _onClickSign(ev) {
         const button = ev.target;
@@ -72,14 +78,22 @@ patch(SignOcaPdfPortal.prototype, {
                 new Promise((resolve) => setTimeout(resolve, LOCATION_WAIT)),
             ]);
             const coords = (position && position.coords) || {};
-            const action = await this.rpc(
-                `/sign_oca/sign/${this.signer_id}/${this.access_token}`,
-                {
+            const send = (extra) =>
+                this.rpc(`/sign_oca/sign/${this.signer_id}/${this.access_token}`, {
                     items: this.info.items,
                     latitude: coords.latitude,
                     longitude: coords.longitude,
+                    ...(extra ? {extra} : {}),
+                });
+            let action = await send();
+            if (action && action.pan_extra) {
+                // Not signed yet: this signer has an extra step.
+                action = await this.panExtraStep(action.pan_extra, send);
+                if (!action) {
+                    button.disabled = false;
+                    return;
                 }
-            );
+            }
             if (action && action.url) {
                 window.location = action.url;
             } else {
