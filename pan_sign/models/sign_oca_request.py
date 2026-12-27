@@ -23,6 +23,7 @@ STATUS_FIELDS = {
     "pan_batch",
     "pan_completed_on",
     "pan_data_hash",
+    "pan_fields_hash",
     "pan_file_hash",
     "pan_imported",
     "pan_last_sent",
@@ -238,11 +239,13 @@ class SignOcaRequest(models.Model):
         "state",
         "data",
         "pan_data_hash",
+        "pan_fields_hash",
         "pan_file_hash",
         "pan_original_hash",
         "pan_original_pdf",
         "pan_signed_hash",
         "pan_signed_pdf",
+        "signatory_data",
     )
     def _compute_pan_altered(self):
         """The files that are not what they were when they were hashed: changed in the
@@ -276,6 +279,8 @@ class SignOcaRequest(models.Model):
             ]
         if request._pan_document_replaced():
             altered.append(self.env._("Document"))
+        if request._pan_fields_replaced():
+            altered.append(self.env._("Fields"))
         signed = request.signer_ids.filtered("inalterable_hash")
         altered += signed.filtered("altered_hash").mapped("partner_id.display_name")
         return altered
@@ -385,6 +390,10 @@ class SignOcaRequest(models.Model):
         if self._pan_document_replaced():
             return self.env._(
                 "This document was changed after it was sent. Ask for a new one."
+            )
+        if self._pan_fields_replaced():
+            return self.env._(
+                "The fields of this document were changed after it was sent. Ask for a new one."
             )
         return self._pan_record_changed()
 
@@ -652,9 +661,6 @@ class SignOcaRequest(models.Model):
                 author_id=self.env.ref("base.partner_root").id,
             )
 
-    def add_item(self, item_vals):
-        return super().add_item({"required": True, **item_vals})
-
     def _pan_check_sendable(self):
         """Whatever would stop a signer later is told to the sender now."""
         self.ensure_one()
@@ -683,6 +689,7 @@ class SignOcaRequest(models.Model):
             )
         if len(signers.role_id) < len(signers):
             raise ValidationError(_("Give every signer a role of their own."))
+        self._pan_check_fields()
         used = {item.get("role_id") for item in self.signatory_data.values()}
         empty = signers.filtered(lambda s: s.role_id.id not in used)
         if empty:
@@ -721,21 +728,7 @@ class SignOcaRequest(models.Model):
             raise ValidationError(
                 _("A field is on a page the document does not have. Place it again.")
             )
-        sheets = pdf_pages.sheets(pdf)
-        for item in self.signatory_data.values():
-            box = sheets[item["page"] - 1].box
-            sample = (
-                "00/00/0000" if item.get("default_value") == pdf_pages.DATE else "Ab"
-            )
-            if item["field_type"] == "text" and not signers[0]._pan_font_size(
-                item, box, sample
-            ):
-                raise ValidationError(
-                    _(
-                        "The field %(name)s is too small. Make it larger.",
-                        name=item["name"],
-                    )
-                )
+        self._pan_check_sizes(pdf_pages.sheets(pdf))
         pdf_pages.check_writable(
             self.env, pdf, {item["page"] for item in self.signatory_data.values()}
         )
@@ -754,6 +747,7 @@ class SignOcaRequest(models.Model):
             if source and record.sudo().pan_replaces_open:
                 self._pan_open_prints(source).cancel()
             record._set_action_log("validate")
+            record._pan_fill_in()
             vals = {
                 "state": "0_sent",
                 "pan_managed": True,

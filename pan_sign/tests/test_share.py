@@ -189,6 +189,16 @@ class TestSharePage(ShareCase, HttpCase):
         self.assertIn("Too many requests", answer.text)
         self.assertFalse(self.mails("wim@example.com"))
 
+    def test_who_asked_cannot_be_replaced(self):
+        """The audit trail says the signer asked for the copy themselves."""
+        self.template.sudo().pan_may_replace = True
+        self.ask()
+        signer = self.requests().signer_ids
+        with self.assertRaises(UserError):
+            signer.with_user(signer.request_id.user_id)._pan_replace(
+                self.env.user.partner_id
+            )
+
     def test_a_known_contact(self):
         """Is used with the same name, and never renamed or shown."""
         self.ask(name="ann signer", email="ann@example.com")
@@ -354,12 +364,72 @@ class TestShareRights(ShareCase, TransactionCase):
         self.share.with_context(lang="nl_NL")._pan_ask("Vera", "vera@example.com")
         self.assertEqual(self.requests().signer_ids.partner_id.lang, "nl_NL")
 
-    def test_who_asked_cannot_be_replaced(self):
-        """The audit trail says the signer asked for the copy themselves."""
-        self.template.sudo().pan_may_replace = True
-        self.ask()
-        signer = self.requests().signer_ids
-        with self.assertRaises(UserError):
-            signer.with_user(signer.request_id.user_id)._pan_replace(
-                self.env.user.partner_id
+
+@tagged("post_install", "-at_install")
+class TestShareFields(ShareCase, TransactionCase):
+    def linked(self, path, **vals):
+        return self.env["sign.oca.field"].create(
+            {
+                "name": f"Linked {path}",
+                "field_type": "text",
+                "pan_link": "signer",
+                "pan_path": path,
+                **vals,
+            }
+        )
+
+    def place(self, field, read_only=True):
+        [item] = self.template.pan_add_items(
+            [{"field_id": field.id, "role_id": self.role.id, "position_y": 20}]
+        )
+        self.template.pan_update_items({item["id"]: {"pan_read_only": read_only}})
+        return item["id"]
+
+    def sent(self, name="Vera Visitor", email="vera@example.com"):
+        self.assertFalse(self.share._pan_ask(name, email))
+        return self.requests()[-1:]
+
+    def test_a_read_only_name_is_what_the_visitor_typed(self):
+        self.place(self.env.ref("sign_oca.sign_field_name"))
+        request = self.sent()
+        values = [i.get("pan_value") for i in request.signatory_data.values()]
+        self.assertIn("Vera Visitor", values)
+        self.assertNotIn("vera@example.com", values)
+        self.assertFalse(request.pan_altered)
+
+    def test_what_nobody_knows_of_a_visitor_is_not_read_only(self):
+        city = self.place(self.linked("city"))
+        with self.assertRaisesRegex(UserError, "Nobody knows who opens"):
+            self.share._pan_ask("Vera Visitor", "vera@example.com")
+        with self.assertRaisesRegex(UserError, "Nobody knows who opens"):
+            self.env["pan.sign.share"].with_user(self.ann).create(
+                {"template_id": self.template.id}
             )
+        self.template.pan_update_items({city: {"pan_read_only": False}})
+        self.assertEqual(self.sent().state, "0_sent")
+
+    def test_an_offer_has_the_rights_of_who_made_the_link(self):
+        """The visitor has no rights, and Odoo has too many."""
+        self.signer_a.city = "Utrecht"
+        self.place(self.linked("city"), read_only=False)
+        email = self.signer_a.email
+        visitor = self.env.ref("base.public_user")
+        groups = patch.object(
+            self.env["res.partner"]._fields["city"], "groups", "base.group_system"
+        )
+        with groups:
+            self.assertFalse(
+                self.share.with_user(visitor).sudo()._pan_ask(self.signer_a.name, email)
+            )
+        request = self.requests()[-1:]
+        self.assertEqual(request.signer_ids.partner_id, self.signer_a)
+        values = [i.get("pan_value") for i in request.signatory_data.values()]
+        self.assertNotIn("Utrecht", values)
+        request.cancel()
+        self.assertFalse(
+            self.share.with_user(visitor).sudo()._pan_ask(self.signer_a.name, email)
+        )
+        values = [
+            i.get("pan_value") for i in self.requests()[-1:].signatory_data.values()
+        ]
+        self.assertIn("Utrecht", values)

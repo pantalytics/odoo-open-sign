@@ -357,6 +357,7 @@ class PanSignSend(models.TransientModel):
                     ),
                     placeholder=name,
                     tabindex=item_id,
+                    **(field._pan_item_vals() if field else {}),
                 )
                 item_id += 1
         return data

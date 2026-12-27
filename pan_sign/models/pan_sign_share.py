@@ -8,11 +8,15 @@ from odoo.http import request as http_request
 from odoo.orm.models import NO_ACCESS
 from odoo.tools import email_normalize
 
+from . import pdf_pages
+
 _logger = logging.getLogger(__name__)
 
 # What its maker may change. The rest says who asks for a signature, and on what.
 OPEN_FIELDS = {"max_copies", "stopped", "valid_until"}
 MAX_NAME = 100
+# What a read only field can have of somebody who only typed a name and an address.
+KNOWN_OF_A_VISITOR = {"name", "display_name", "email", pdf_pages.DATE}
 # A copy that nobody signs closes by itself, also when the template has no last day.
 VALID_DAYS = 14
 # Mails that go out because somebody typed an address on a public page.
@@ -140,6 +144,17 @@ class PanSignShare(models.Model):
                     role=roles.name,
                 )
             )
+
+        for item in template.sudo().item_ids.filtered("pan_read_only"):
+            field = item.field_id
+            path = field.pan_path if field.pan_link == "signer" else field.default_value
+            if field.pan_link == "record" or path not in KNOWN_OF_A_VISITOR:
+                raise UserError(
+                    _(
+                        "%(name)s is read only and filled in from Odoo. Nobody knows who opens a public link, so let the signer fill it in.",
+                        name=field.name,
+                    )
+                )
 
     def action_stop(self):
         self.write({"stopped": True})

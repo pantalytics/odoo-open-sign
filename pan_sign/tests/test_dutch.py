@@ -41,6 +41,8 @@ class DutchCase:
     """Whether everything a module says is in its Dutch file."""
 
     module = "pan_sign"
+    # Odoo skips the tests of a parent class unless told otherwise.
+    allow_inherited_tests_method = True
 
     def test_every_string_of_ours_has_dutch(self):
         """A new label, error or mail without Dutch stops here. Add it to i18n/nl.po."""

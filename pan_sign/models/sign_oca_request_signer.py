@@ -4,6 +4,7 @@ from io import BytesIO
 from xml.sax.saxutils import escape
 
 from PIL import Image, ImageOps
+from reportlab.lib.utils import ImageReader
 from reportlab.platypus import Paragraph
 
 from odoo import api, fields, models
@@ -47,11 +48,14 @@ IDENTITY_FIELDS = {
     "sequence_id",
 }
 MAX_TEXT = 1000
+MAX_LONG_TEXT = 5000
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
 # Larger than any field on paper needs: 300 dots per inch at 10 by 5 cm.
 IMAGE_SIZE = (1200, 600)
 FONT_SIZES = (10, 9, 8, 7, 6, 5)
+# Where a colleague's own signature is kept, by type of field.
+KEPT = {"signature": "pan_sign_signature", "pan_initial": "pan_sign_initials"}
 
 
 class SignOcaRequestSigner(models.Model):
@@ -215,6 +219,9 @@ class SignOcaRequestSigner(models.Model):
         info = super(SignOcaRequestSigner, signer).get_info(access_token=access_token)
         request = signer.request_id
         info["partner"]["pan_date"] = signer._pan_today()
+        info["items"] = {
+            key: signer._pan_item_info(item) for key, item in info["items"].items()
+        }
         if signer._pan_is_unknown():
             info["partner"]["name"] = signer.pan_typed_name
         info["pan_sign"] = {
@@ -233,8 +240,52 @@ class SignOcaRequestSigner(models.Model):
                 {"id": d.id, "name": d.name, "page": d.first_page}
                 for d in request._pan_envelope()
             ],
+            "kept": signer._pan_kept(),
         }
         return info
+
+    def _pan_item_info(self, item):
+        """Where a value comes from is for the sender, and what is filled in for one
+        signer is not for another."""
+        hidden = {"pan_link", "pan_model", "pan_path"}
+        if item.get("role_id") != self.role_id.id or (
+            not item.get("pan_read_only") and self._pan_stands_in()
+        ):
+            hidden.add("pan_value")
+        return {k: v for k, v in item.items() if k not in hidden}
+
+    def _pan_own_user(self):
+        """The colleague who signs while logged in as themselves. The link alone is not
+        enough: it could have been forwarded."""
+        if self._pan_is_here():
+            # Somebody else signs on the device of this user.
+            return self.env["res.users"]
+        user = self.request_id._pan_visitor()
+        if user and user._is_internal() and user.partner_id == self.partner_id:
+            return user.sudo()
+        return self.env["res.users"]
+
+    def _pan_kept(self):
+        """The signature and the initials this colleague made before."""
+        user = self._pan_own_user().with_context(bin_size=False)
+        return {
+            kind: "data:image/png;base64," + image.decode()
+            for kind, name in KEPT.items()
+            if user and (image := user[name])
+        }
+
+    def _pan_keep(self):
+        """For the next document."""
+        user = self._pan_own_user()
+        if not user:
+            return
+        made = {}
+        for item in self.request_id.signatory_data.values():
+            if item["role_id"] == self.role_id.id and item["value"]:
+                if name := KEPT.get(item["field_type"]):
+                    made.setdefault(name, item["value"].partition(",")[2])
+        if made:
+            user.write(made)
 
     def _pan_today(self):
         """The day it is where the signer is, or else where the sender is."""
@@ -289,6 +340,7 @@ class SignOcaRequestSigner(models.Model):
             longitude=longitude,
         )
         signer.pan_signed_partner = signer.partner_id.id
+        signer._pan_keep()
         request.pan_data_hash = pdf_pages.sha256(request._pan_document())
         if request.pan_managed and request.state == "2_signed":
             request._pan_finalize()
@@ -324,19 +376,25 @@ class SignOcaRequestSigner(models.Model):
 
     def _check_signable(self, item):
         """The same check, in the language of the signer."""
+        if item["field_type"] == "pan_radio":
+            # One of the buttons is enough: _pan_clean_items looks at all of them.
+            return
         if item["required"] and not item["value"]:
-            raise ValidationError(
-                self.env._("%(name)s is not filled in.", name=item["name"])
-            )
+            raise self._pan_not_filled_in(item)
+
+    def _pan_not_filled_in(self, item):
+        return ValidationError(
+            self.env._("%(name)s is not filled in.", name=item["name"])
+        )
 
     def _pan_clean_items(self, items):
         """Take only the values from the browser; where a field sits stays ours.
 
-        The date field is filled here with the day of signing, whatever the
-        browser sent.
+        The date field is filled here with the day of signing and a read only field
+        with what was sent, whatever the browser sent.
         """
         items = items if isinstance(items, dict) else {}
-        clean = {}
+        clean, choices = {}, {}
         for key, item in (self.request_id.signatory_data or {}).items():
             if item.get("role_id") != self.role_id.id:
                 continue
@@ -344,30 +402,64 @@ class SignOcaRequestSigner(models.Model):
             value = sent.get("value") if isinstance(sent, dict) else False
             if item.get("default_value") == pdf_pages.DATE:
                 value = self._pan_today()
+            elif item.get("pan_read_only"):
+                value = item.get("pan_value") or False
             else:
-                value = self._pan_clean_value(item.get("field_type"), value)
+                value = self._pan_clean_value(item, value)
             clean[key] = dict(item, value=value)
+            if item.get("field_type") == "pan_radio":
+                choices.setdefault(item.get("pan_group"), []).append(clean[key])
+        for buttons in choices.values():
+            chosen = [button for button in buttons if button["value"]]
+            if len(chosen) > 1:
+                raise ValidationError(
+                    self.env._(
+                        "Choose one option for %(name)s.", name=buttons[0]["name"]
+                    )
+                )
+            if buttons[0]["required"] and not chosen:
+                raise self._pan_not_filled_in(buttons[0])
         return clean
 
-    def _pan_clean_value(self, field_type, value):
-        if field_type == "check":
+    def _pan_clean_value(self, item, value):
+        kind = item.get("field_type")
+        if kind in ("check", "pan_radio", "pan_strikethrough"):
             return bool(value)
         if not value:
             return False
-        if field_type == "text":
-            text = " ".join(pdf_pages.plain(value).split())
-            if len(text) > MAX_TEXT:
-                raise self._pan_too_long(text)
-            if unknown := pdf_pages.unprintable(text):
-                names = [c if c.isprintable() else pdf_pages.code(c) for c in unknown]
-                raise UserError(
+        if kind == "pan_selection":
+            if value not in (item.get("pan_options") or []):
+                raise ValidationError(
                     self.env._(
-                        "These characters cannot be printed in the document: %(characters)s. Type the text in Latin, Greek or Cyrillic letters.",
-                        characters=" ".join(names[:20]),
+                        "Choose one of the options for %(name)s.", name=item["name"]
                     )
                 )
-            return text or False
+            return value
+        if kind == "text":
+            return self._pan_clean_text(" ".join(pdf_pages.plain(value).split()))
+        if kind == "pan_textarea" or (
+            kind == "pan_stamp" and not str(value).startswith("data:")
+        ):
+            lines = pdf_pages.plain(value).splitlines()
+            text = "\n".join(" ".join(line.split()) for line in lines)
+            return self._pan_clean_text(text.strip(), MAX_LONG_TEXT)
         return self._pan_clean_image(value)
+
+    def _pan_clean_text(self, text, longest=MAX_TEXT):
+        if len(text) > longest:
+            raise self._pan_too_long(text)
+        if unknown := pdf_pages.unprintable(text):
+            raise self._pan_not_printed(unknown)
+        return text or False
+
+    def _pan_not_printed(self, unknown):
+        names = [c if c.isprintable() else pdf_pages.code(c) for c in unknown]
+        return UserError(
+            self.env._(
+                "These characters cannot be printed in the document: %(characters)s. Type the text in Latin, Greek or Cyrillic letters.",
+                characters=" ".join(names[:20]),
+            )
+        )
 
     def _pan_clean_image(self, value):
         """A new PNG of what was read here, so the page gets exactly that. The size of
@@ -462,8 +554,98 @@ class SignOcaRequestSigner(models.Model):
         # Printed as the signer typed it, whichever version of sign_oca is here.
         if not hasattr(sign_oca_request, "escape"):
             item = dict(item, value=escape(str(value)))
-        signer = self.with_context(pan_font_size=size)
+        signer = self.with_context(pan_font_size=size, pan_align=item.get("pan_align"))
         return super(SignOcaRequestSigner, signer)._get_pdf_page_text(item, box)
+
+    def _get_pdf_page_pan_selection(self, item, box):
+        return self._get_pdf_page_text(item, box)
+
+    def _get_pdf_page_pan_textarea(self, item, box):
+        """From the top of the field down, as it is typed."""
+        value = item["value"]
+        if not value:
+            return False
+        size = self._pan_font_size(item, box, value)
+        if not size:
+            raise self._pan_too_long(value)
+        signer = self.with_context(pan_font_size=size, pan_align=item.get("pan_align"))
+        text = Paragraph(
+            escape(value).replace("\n", "<br/>"), style=signer._getParagraphStyle()
+        )
+        left, bottom, width, height = pdf_pages.place_of(item, box)
+
+        def paint(can):
+            _width, used = text.wrap(width, height)
+            text.drawOn(can, left, bottom + height - used)
+
+        return pdf_pages.drawing(box, paint)
+
+    def _get_pdf_page_pan_stamp(self, item, box):
+        if str(item["value"] or "").startswith("data:"):
+            return self._get_pdf_page_pan_initial(item, box)
+        return self._get_pdf_page_pan_textarea(item, box)
+
+    def _get_pdf_page_pan_initial(self, item, box):
+        """As large as it fits, in its own proportions: the same initials go in every
+        field, whatever its size."""
+        if not item["value"]:
+            return False
+        image = ImageReader(BytesIO(base64.b64decode(item["value"].partition(",")[2])))
+        place = pdf_pages.place_of(item, box)
+        return pdf_pages.drawing(
+            box,
+            lambda can: can.drawImage(
+                image, *place, mask="auto", preserveAspectRatio=True, anchor="c"
+            ),
+        )
+
+    def _get_pdf_page_pan_radio(self, item, box):
+        """A circle, also for what was not chosen: that is an answer too."""
+        left, bottom, width, height = pdf_pages.place_of(item, box)
+        middle, radius = (left + width / 2, bottom + height / 2), min(width, height) / 2
+
+        def paint(can):
+            can.setLineWidth(max(0.7, radius / 6))
+            can.circle(*middle, radius * 0.9, stroke=1, fill=0)
+            if item["value"]:
+                can.circle(*middle, radius * 0.5, stroke=0, fill=1)
+
+        return pdf_pages.drawing(box, paint)
+
+    def _get_pdf_page_pan_strikethrough(self, item, box):
+        if not item["value"]:
+            return False
+        left, bottom, width, height = pdf_pages.place_of(item, box)
+        lines = item.get("pan_lines") or 1
+
+        def paint(can):
+            can.setLineWidth(1.2)
+            for number in range(lines):
+                y = bottom + height * (number + 0.5) / lines
+                can.line(left, y, left + width, y)
+
+        return pdf_pages.drawing(box, paint)
+
+    def _pan_company_details(self, readers, item, box):
+        """What is offered for a stamp: the company of the signer, as far as whoever
+        sends it may read that."""
+        details = []
+        try:
+            for user in readers:
+                details = [
+                    self.request_id._pan_value_of(
+                        self.partner_id, f"commercial_partner_id.{name}", user, self
+                    )
+                    for name in ("name", "contact_address", "vat")
+                ]
+        except AccessError:
+            return False
+        lines = pdf_pages.plain("\n".join(d for d in details if d)).splitlines()
+        lines = [" ".join(line.split()) for line in lines]
+        text = "\n".join(dict.fromkeys(line for line in lines if line))
+        if pdf_pages.unprintable(text) or not self._pan_font_size(item, box, text):
+            return False
+        return text or False
 
     def _pan_too_long(self, text):
         return UserError(
@@ -487,4 +669,5 @@ class SignOcaRequestSigner(models.Model):
         style.fontName = pdf_pages.font()
         style.fontSize = self.env.context.get("pan_font_size", FONT_SIZES[0])
         style.leading = style.fontSize * 1.2
+        style.alignment = pdf_pages.ALIGN.get(self.env.context.get("pan_align"), 0)
         return style

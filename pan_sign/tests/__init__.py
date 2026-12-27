@@ -2,6 +2,8 @@ from . import (
     test_documents,
     test_dutch,
     test_evidence,
+    test_fields,
+    test_fields_sending,
     test_frame,
     test_in_person,
     test_links,

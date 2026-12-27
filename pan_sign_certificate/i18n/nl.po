@@ -200,3 +200,8 @@ msgstr "Dit bestand is verzegeld door %(company)s met het certificaat %(certific
 #: model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__pan_seal_date_end
 msgid "Valid until"
 msgstr "Geldig tot"
+
+#. module: pan_sign_certificate
+#: code:addons/pan_sign_certificate/models/sign_oca_request.py:0
+msgid "Copy of pages %(pages)s, without the digital seal. The sealed document is %(document)s."
+msgstr "Kopie van pagina's %(pages)s, zonder het digitale zegel. Het verzegelde document is %(document)s."

@@ -544,6 +544,42 @@ class SignOcaRequestSigner(models.Model):
         if stopped := request._pan_stopped():
             raise UserError(f"{request.name}: {stopped}")
 
+    def _pan_stands_in(self):
+        """Whether this signer came instead of another. What was offered to that one is
+        still with the fields, which stay as they were sent."""
+        self.ensure_one()
+        return bool(
+            self.sudo().search_count(
+                [
+                    ("request_id", "=", self.request_id.id),
+                    ("role_id", "=", self.role_id.id),
+                    ("pan_replaced_on", "!=", False),
+                ],
+                limit=1,
+            )
+        )
+
+    def _pan_check_fixed_values(self):
+        """A read only value is about the signer it was sent to, and part of what was
+        sent. It has to be right for the new one as it is."""
+        request = self.request_id.sudo()
+        for item in (request.signatory_data or {}).values():
+            if (
+                item["role_id"] != self.role_id.id
+                or not item.get("pan_read_only")
+                or item.get("pan_link") == "record"
+                or item.get("default_value") == pdf_pages.DATE
+            ):
+                continue
+            value = request._pan_read(item, self.sudo(), self.env.user)
+            if (value or False) != (item.get("pan_value") or False):
+                raise UserError(
+                    self.env._(
+                        "%(name)s is read only and filled in for the first signer. Cancel this request and send a new one.",
+                        name=item["name"],
+                    )
+                )
+
     def _pan_replace(self, partner):
         """Another contact, or the same one at a new address. The signer who was asked
         stays in the log as they were, with a link that opens nothing."""
@@ -568,6 +604,7 @@ class SignOcaRequestSigner(models.Model):
                 "pan_extra_auth": old.pan_extra_auth,
             }
         )
+        new.with_env(self.env)._pan_check_fixed_values()
         if new.pan_extra_auth:
             # What the first one had to show, the next one has to show as well.
             method = new._pan_auth()
