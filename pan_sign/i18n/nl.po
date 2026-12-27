@@ -1575,3 +1575,339 @@ msgstr "als je nog wilt tekenen."
 #: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_kanban_view
 msgid "signed"
 msgstr "getekend"
+
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_share.py:0
+msgid "%(role)s has an extra step. Nobody knows who opens a public link, so it cannot be done there."
+msgstr "%(role)s heeft een extra stap. Niemand weet wie een openbare link opent, dus daar kan die niet."
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_auth.py:0
+msgid "%(signer)s cannot sign: the app for the extra step is not installed."
+msgstr "%(signer)s kan niet tekenen: de app voor de extra stap is niet geïnstalleerd."
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_kanban_view
+msgid "<span class=\"text-danger small\" invisible=\"not pan_mail_problem\">Mail did not arrive</span>"
+msgstr "<span class=\"text-danger small\" invisible=\"not pan_mail_problem\">Mail niet aangekomen</span>"
+
+#. module: pan_sign
+#: model:ir.model.constraint,message:pan_sign.constraint_pan_sign_share_max_copies
+msgid "A link needs a highest number of copies."
+msgstr "Een link heeft een maximumaantal exemplaren nodig."
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_share.py:0
+msgid "A new link starts with its template only."
+msgstr "Een nieuwe link begint met alleen het sjabloon."
+
+#. module: pan_sign
+#: model:ir.model.fields.selection,name:pan_sign.selection__pan_sign_share__state__full
+msgid "All copies used"
+msgstr "Alle exemplaren gebruikt"
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.res_config_settings_view_form
+msgid "Around each signature on the finished PDF, with the start of its hash"
+msgstr "Om elke handtekening op de definitieve PDF, met het begin van de hash"
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_share_id
+msgid "Asked for on a link"
+msgstr "Aangevraagd via een link"
+
+#. module: pan_sign
+#: model:ir.model.fields.selection,name:pan_sign.selection__sign_oca_request_log__action__pan_shared
+msgid "Asked for on a public link"
+msgstr "Aangevraagd via een openbare link"
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_share__max_copies
+msgid "At most (copies)"
+msgstr "Maximaal (exemplaren)"
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request_signer__pan_typed_name
+msgid "By the visitor of a public link. Nobody checked it."
+msgstr "Door de bezoeker van een openbare link. Niemand heeft dit gecontroleerd."
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_res_company
+msgid "Companies"
+msgstr "Bedrijven"
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_res_config_settings
+msgid "Config Settings"
+msgstr "Configuratie-instellingen"
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_share__copies
+msgid "Copies"
+msgstr "Exemplaren"
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.mail_share
+msgid "Document to sign:"
+msgstr "Te ondertekenen document:"
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0 model:ir.model.fields,field_description:pan_sign.field_pan_sign_send_signer__pan_extra_auth model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__pan_extra_auth model:ir.model.fields,field_description:pan_sign.field_sign_oca_role__pan_extra_auth model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_generate_signer__pan_extra_auth
+msgid "Extra step"
+msgstr "Extra stap"
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_pan_sign_auth
+msgid "Extra step before signing"
+msgstr "Extra stap voor het tekenen"
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_share.py:0
+msgid "Fill in one valid email address."
+msgstr "Vul één geldig e-mailadres in."
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_share.py:0
+msgid "Fill in your name."
+msgstr "Vul je naam in."
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_res_company__pan_signature_frame model:ir.model.fields,field_description:pan_sign.field_res_config_settings__pan_signature_frame
+msgid "Frame with hash"
+msgstr "Kader met hash"
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.mail_share
+msgid "Hello,"
+msgstr "Hallo,"
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_share.py:0 model:ir.model.fields,field_description:pan_sign.field_pan_sign_share__url
+msgid "Link"
+msgstr "Link"
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_share
+msgid "Look in your mail"
+msgstr "Kijk in je mail"
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.pan_sign_share_list
+msgid "Made on"
+msgstr "Gemaakt op"
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__pan_typed_name
+msgid "Name typed"
+msgstr "Ingevulde naam"
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_pan_sign_share__valid_until
+msgid "Nobody can ask for a copy after this day."
+msgstr "Na deze dag kan niemand meer een exemplaar aanvragen."
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_share.py:0
+msgid "Of a link, only its end can change. Make a new one."
+msgstr "Van een link kun je alleen het einde wijzigen. Maak een nieuwe."
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_share.py:0
+msgid "Only a template with fields for exactly one signer can be shared."
+msgstr "Je kunt alleen een sjabloon delen met velden voor precies één ondertekenaar."
+
+#. module: pan_sign
+#: model:ir.model.fields.selection,name:pan_sign.selection__pan_sign_share__state__open
+msgid "Open"
+msgstr "Open"
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_share.py:0
+msgid "Pick the template to share."
+msgstr "Kies het sjabloon dat je wilt delen."
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_template_form_view
+msgid "Public Links"
+msgstr "Openbare links"
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_share.py:0 model_terms:ir.ui.view,arch_db:pan_sign.pan_sign_share_form
+msgid "Public link"
+msgstr "Openbare link"
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_pan_sign_share
+msgid "Public link of a sign template"
+msgstr "Openbare link van een ondertekensjabloon"
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_template__pan_share_ids
+msgid "Public links"
+msgstr "Openbare links"
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.mail_share
+msgid "Review and sign"
+msgstr "Bekijken en tekenen"
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.pan_sign_share_form
+msgid "Save"
+msgstr "Opslaan"
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_share
+msgid "Send me the document"
+msgstr "Stuur mij het document"
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_share__user_id
+msgid "Sender"
+msgstr "Afzender"
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_template_form_view
+msgid "Share Link"
+msgstr "Link delen"
+
+#. module: pan_sign
+#: model:ir.model,name:pan_sign.model_sign_oca_role
+msgid "Sign Role"
+msgstr "Ondertekenrol"
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "Signature SHA-256"
+msgstr "SHA-256 van handtekening"
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.res_config_settings_view_form
+msgid "Signed Documents"
+msgstr "Ondertekende documenten"
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "Signed with Sign Pro"
+msgstr "Ondertekend met Sign Pro"
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_share__state
+msgid "Status"
+msgstr "Status"
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.pan_sign_share_form model_terms:ir.ui.view,arch_db:pan_sign.pan_sign_share_list
+msgid "Stop Sharing"
+msgstr "Delen stoppen"
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_share__stopped model:ir.model.fields.selection,name:pan_sign.selection__pan_sign_share__state__stopped
+msgid "Stopped"
+msgstr "Gestopt"
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_share__template_id
+msgid "Template"
+msgstr "Sjabloon"
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_res_company__pan_signature_frame model:ir.model.fields,help:pan_sign.field_res_config_settings__pan_signature_frame
+msgid "The finished PDF shows a frame around each signature, with the start of its hash. The audit trail has the whole hash."
+msgstr "De definitieve PDF toont een kader om elke handtekening, met het begin van de hash. In het verloop staat de hele hash."
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "The hashes are of the files kept in Odoo: the document as sent, and the signed document before the frames and this page were added."
+msgstr "De hashes horen bij de bestanden in Odoo: het document zoals verstuurd, en het ondertekende document voordat de kaders en deze pagina zijn toegevoegd."
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_pan_sign_share__user_id
+msgid "The requests made on this link are from this user."
+msgstr "De verzoeken via deze link zijn van deze gebruiker."
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "The signer typed a name and an email address on a public page. Nobody checked the name. A personal link was sent to that address. Whoever opens it can sign."
+msgstr "De ondertekenaar vulde op een openbare pagina een naam en een e-mailadres in. Niemand heeft de naam gecontroleerd. Naar dat adres is een persoonlijke link gestuurd. Wie die opent, kan tekenen."
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_share.py:0
+msgid "This address already got a link today. Look in your mail, or try again tomorrow."
+msgstr "Dit adres heeft vandaag al een link gekregen. Kijk in je mail, of probeer het morgen opnieuw."
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.mail_share
+msgid "This address was filled in on a page of"
+msgstr "Dit adres is ingevuld op een pagina van"
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/controllers/main.py:0
+msgid "This does not work now. Ask who gave you the link."
+msgstr "Dit werkt nu niet. Vraag het aan wie je de link gaf."
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_share.py:0 model_terms:ir.ui.view,arch_db:pan_sign.portal_share
+msgid "This link is not in use any more."
+msgstr "Deze link is niet meer in gebruik."
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_share.py:0
+msgid "Too many requests. Try again in an hour."
+msgstr "Te veel aanvragen. Probeer het over een uur opnieuw."
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.mail_share
+msgid "Was it not you? Then you can ignore this mail. This link is personal: do not forward it."
+msgstr "Was jij dit niet? Dan kun je deze mail negeren. Deze link is persoonlijk: stuur hem niet door."
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_role__pan_extra_auth
+msgid "What a signer with this role shows next to the link in the mail. Who sends can ask it of others too, but not leave it out here."
+msgstr "Wat een ondertekenaar met deze rol laat zien naast de link in de mail. Wie verstuurt kan het ook van anderen vragen, maar het hier niet weglaten."
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_pan_sign_send_signer__pan_extra_auth model:ir.model.fields,help:pan_sign.field_sign_oca_request_signer__pan_extra_auth model:ir.model.fields,help:pan_sign.field_sign_oca_template_generate_signer__pan_extra_auth
+msgid "What this signer shows next to the link in the mail."
+msgstr "Wat deze ondertekenaar laat zien naast de link in de mail."
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_share.py:0
+msgid "Your link to sign: %s"
+msgstr "Je link om te tekenen: %s"
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_share
+msgid "Your own link to sign"
+msgstr "Je eigen link voor"
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_share
+msgid "asks for your signature. The document comes by mail."
+msgstr "vraagt om je handtekening. Het document komt per mail."
+
+#. module: pan_sign
+#: model_terms:ir.ui.view,arch_db:pan_sign.portal_share
+msgid "is on its way. Open it to read and sign the document."
+msgstr "is onderweg. Open de link om het document te lezen en te tekenen."
