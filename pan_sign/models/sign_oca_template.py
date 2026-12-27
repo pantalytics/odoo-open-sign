@@ -1,6 +1,9 @@
 from datetime import timedelta
 
 from odoo import api, fields, models
+from odoo.orm.models import NO_ACCESS
+
+from .sign_oca_request_send import check_https
 
 
 class SignOcaTemplate(models.Model):
@@ -39,7 +42,117 @@ class SignOcaTemplate(models.Model):
         string="Signing order",
         help="Each signer is asked once the one before has signed. Off: everyone at once.",
     )
+    pan_may_replace = fields.Boolean(
+        string="Signers may be replaced",
+        help="Whoever sent it can ask somebody else, or at another address, instead of a signer who has not signed.",
+    )
+    pan_redirect_url = fields.Char(
+        string="Link after signing", help="Shown to the signer after signing."
+    )
+    pan_favorite_user_ids = fields.Many2many(
+        "res.users",
+        "pan_sign_template_favorite_rel",
+        "template_id",
+        "user_id",
+        copy=False,
+        groups=NO_ACCESS,
+    )
+    pan_is_favorite = fields.Boolean(
+        string="Favorite",
+        compute="_compute_pan_is_favorite",
+        inverse="_inverse_pan_is_favorite",
+        search="_search_pan_is_favorite",
+        compute_sudo=True,
+    )
+    pan_open_count = fields.Integer(string="In progress", compute="_compute_pan_counts")
+    pan_signed_count = fields.Integer(string="Signed", compute="_compute_pan_counts")
     pan_can_edit = fields.Boolean(compute="_compute_pan_can_edit")
+
+    @api.constrains("pan_redirect_url")
+    def _check_pan_redirect_url(self):
+        for template in self:
+            check_https(self.env, template.pan_redirect_url)
+
+    @api.depends_context("uid")
+    @api.depends("pan_favorite_user_ids")
+    def _compute_pan_is_favorite(self):
+        for template in self:
+            template.pan_is_favorite = self.env.user in template.pan_favorite_user_ids
+
+    def _inverse_pan_is_favorite(self):
+        for template in self:
+            command = (4 if template.pan_is_favorite else 3, self.env.uid)
+            template.sudo().pan_favorite_user_ids = [command]
+
+    def _search_pan_is_favorite(self, operator, value):
+        if operator != "in":
+            return NotImplemented
+        mine = self.sudo()._search([("pan_favorite_user_ids", "in", self.env.uid)])
+        return [("id", "in" if True in value else "not in", mine)]
+
+    def write(self, vals):
+        if vals.keys() == {"pan_is_favorite"}:
+            # A star of one's own is for whoever sees the template.
+            self.check_access("read")
+            return super(SignOcaTemplate, self.sudo()).write(vals)
+        return super().write(vals)
+
+    @api.depends("request_ids.state")
+    @api.depends_context("uid")
+    def _compute_pan_counts(self):
+        groups = self.env["sign.oca.request"]._read_group(
+            [("template_id", "in", self.ids), ("state", "in", ("0_sent", "2_signed"))],
+            ["template_id", "state"],
+            ["__count"],
+        )
+        counts = {(template.id, state): count for template, state, count in groups}
+        for template in self:
+            template.pan_open_count = counts.get((template.id, "0_sent"), 0)
+            template.pan_signed_count = counts.get((template.id, "2_signed"), 0)
+
+    def action_pan_requests(self):
+        """The requests of this template that are in the state of the button."""
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": self.name,
+            "res_model": "sign.oca.request",
+            "view_mode": "list,kanban,form",
+            "domain": [("template_id", "=", self.id)],
+            "context": {
+                "create": False,
+                f"search_default_{self.env.context.get('pan_filter') or 'sent'}": 1,
+            },
+        }
+
+    def copy_data(self, default=None):
+        """A copy is of whoever makes it, with the fields where they were."""
+        default = dict(default or {})
+        copies = super().copy_data(default)
+        for template, vals in zip(self, copies, strict=True):
+            if "name" not in default:
+                vals["name"] = self.env._("%s (copy)", template.name)
+            vals.setdefault(
+                "item_ids", [(0, 0, v) for v in template.item_ids.copy_data()]
+            )
+            if "pan_user_id" not in default:
+                vals["pan_user_id"] = self.env.uid
+        return copies
+
+    def action_pan_duplicate(self):
+        self.ensure_one()
+        return self.copy().get_formview_action()
+
+    def action_pan_send_many(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": self.env._("Send to Many"),
+            "res_model": "pan.sign.many",
+            "view_mode": "form",
+            "target": "new",
+            "context": {"default_template_id": self.id, "active_model": self._name},
+        }
 
     @api.depends_context("uid")
     @api.depends("pan_user_id")
@@ -61,16 +174,19 @@ class SignOcaTemplate(models.Model):
             },
         }
 
-    def _pan_request_vals(self):
-        """What a request takes from its template, next to what sign_oca copies."""
+    def _pan_request_vals(self, start=None):
+        """What a request takes from its template, next to what sign_oca copies. Its days
+        count from the day it is sent."""
         self.ensure_one()
         vals = {
             "pan_managed": True,
             "pan_in_order": self.pan_in_order,
             "pan_tag_ids": [(6, 0, self.pan_tag_ids.ids)],
+            "pan_may_replace": self.pan_may_replace,
+            "pan_redirect_url": self.pan_redirect_url,
         }
         if self.pan_valid_days:
-            today = fields.Date.context_today(self)
+            today = fields.Date.context_today(self, start or None)
             vals["pan_valid_until"] = today + timedelta(days=self.pan_valid_days)
         return vals
 
@@ -87,7 +203,8 @@ class SignOcaTemplateItem(models.Model):
 
 
 class SignOcaTemplateGenerate(models.TransientModel):
-    _inherit = "sign.oca.template.generate"
+    _name = "sign.oca.template.generate"
+    _inherit = ["sign.oca.template.generate", "pan.sign.options"]
 
     pan_in_order = fields.Boolean(
         string="Signing order",
@@ -108,7 +225,13 @@ class SignOcaTemplateGenerate(models.TransientModel):
         template = self.env["sign.oca.template"].browse(values.get("template_id"))
         if "message" in fields_list and template.pan_message:
             values["message"] = template.pan_message
+        values["may_replace"] = template.pan_may_replace
         return values
+
+    def generate(self):
+        self.ensure_one()
+        request = self._generate()
+        return self._pan_send(request, self.sign_now, self.message) or request.sign()
 
     def _generate_vals(self):
         vals = super()._generate_vals()
@@ -116,8 +239,8 @@ class SignOcaTemplateGenerate(models.TransientModel):
         sequence = {line.role_id.id: line.pan_sequence for line in lines}
         for _command, _id, signer in vals["signer_ids"]:
             signer["pan_sequence"] = sequence[signer["role_id"]]
-        vals.update(self.template_id._pan_request_vals())
-        return dict(vals, pan_in_order=self.pan_in_order)
+        vals.update(self.template_id._pan_request_vals(self.scheduled_on))
+        return dict(vals, pan_in_order=self.pan_in_order, **self._pan_options())
 
 
 class SignOcaTemplateGenerateSigner(models.TransientModel):

@@ -160,6 +160,63 @@
         <field name="model_id" ref="sign_oca.model_sign_oca_request_log" />
         <field name="domain_force">[('request_id.company_id', 'in', company_ids)]</field>
     </record>
+    <record id="rule_wizard_schedule" model="ir.rule">
+        <field name="name">Sign wizard schedule: your own</field>
+        <field name="model_id" ref="model_pan_sign_schedule" />
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+    </record>
+    <record id="rule_wizard_replace" model="ir.rule">
+        <field name="name">Sign wizard replace: your own</field>
+        <field name="model_id" ref="model_pan_sign_replace" />
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+    </record>
+    <record id="rule_wizard_many" model="ir.rule">
+        <field name="name">Sign wizard many: your own</field>
+        <field name="model_id" ref="model_pan_sign_many" />
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+    </record>
+    <record id="rule_wizard_many_signer" model="ir.rule">
+        <field name="name">Sign wizard many_signer: your own</field>
+        <field name="model_id" ref="model_pan_sign_many_signer" />
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+    </record>
+    <!-- The documents that are signed together are as open as what they are part of. -->
+    <record id="rule_document_read" model="ir.rule">
+        <field name="name">Sign document: of what you see</field>
+        <field name="model_id" ref="model_pan_sign_document" />
+        <field name="domain_force">['|', '&amp;', ('request_id', '!=', False), '|', '|', ('request_id.user_id', '=', user.id), ('request_id.message_partner_ids', 'in', user.partner_id.ids), '&amp;', ('request_id.state', '!=', '1_draft'), ('request_id.signer_ids.partner_id', '=', user.partner_id.id), '&amp;', ('template_id', '!=', False), '|', '|', '|', '&amp;', ('template_id.pan_user_ids', '=', False), ('template_id.pan_group_ids', '=', False), ('template_id.pan_user_id', '=', user.id), ('template_id.pan_user_ids', 'in', user.id), ('template_id.pan_group_ids', 'in', user.all_group_ids.ids)]</field>
+        <field name="groups" eval="[(4, ref('sign_oca.sign_oca_group_user'))]" />
+        <field name="perm_write" eval="0" />
+        <field name="perm_create" eval="0" />
+        <field name="perm_unlink" eval="0" />
+    </record>
+    <record id="rule_document_base_read" model="ir.rule">
+        <field name="name">Sign document: to sign</field>
+        <field name="model_id" ref="model_pan_sign_document" />
+        <field name="domain_force">[('request_id.state', '!=', '1_draft'), ('request_id.signer_ids.partner_id', '=', user.partner_id.id)]</field>
+        <field name="groups" eval="[(4, ref('base.group_user'))]" />
+        <field name="perm_write" eval="0" />
+        <field name="perm_create" eval="0" />
+        <field name="perm_unlink" eval="0" />
+    </record>
+    <record id="rule_document_own" model="ir.rule">
+        <field name="name">Sign document: change your own</field>
+        <field name="model_id" ref="model_pan_sign_document" />
+        <field name="domain_force">['|', ('request_id.user_id', '=', user.id), ('template_id.pan_user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('sign_oca.sign_oca_group_user'))]" />
+        <field name="perm_read" eval="0" />
+    </record>
+    <record id="rule_document_all" model="ir.rule">
+        <field name="name">Sign document: all</field>
+        <field name="model_id" ref="model_pan_sign_document" />
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('sign_oca.sign_oca_group_manager'))]" />
+    </record>
+    <record id="rule_document_company" model="ir.rule">
+        <field name="name">Sign document: company</field>
+        <field name="model_id" ref="model_pan_sign_document" />
+        <field name="domain_force">['|', ('request_id', '=', False), ('request_id.company_id', 'in', company_ids)]</field>
+    </record>
     <!-- What sign_oca itself opens to its users is closed: see models/ir_rule.py. -->
     <function model="ir.rule" name="_pan_sign_only_ours" />
 </odoo>

@@ -390,3 +390,14 @@ def audit_trail_page(heading, facts, signers, events, labels):
     can.showPage()
     can.save()
     return buf.getvalue()
+
+
+def cut(pdf_bytes, first, last):
+    """These pages on their own, as they are."""
+    reader = PdfReader(BytesIO(pdf_bytes))
+    writer = PdfWriter()
+    for page in reader.pages[first - 1 : last]:
+        writer.addPage(page)
+    out = BytesIO()
+    writer.write(out)
+    return out.getvalue()

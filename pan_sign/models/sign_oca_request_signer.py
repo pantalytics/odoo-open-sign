@@ -13,6 +13,7 @@ from odoo.orm.models import NO_ACCESS
 from odoo.tools import format_date
 
 from . import pdf_pages
+from .own_context import own
 
 # What signing leaves behind: written by the methods here, never by a user.
 EVIDENCE_FIELDS = {
@@ -23,8 +24,13 @@ EVIDENCE_FIELDS = {
     "longitude",
     "pan_email",
     "pan_identified_by",
+    "pan_in_person_by",
+    "pan_person_token",
+    "pan_person_until",
+    "pan_person_user_id",
     "pan_refuse_reason",
     "pan_refused_on",
+    "pan_replaced_on",
     "pan_signed_partner",
     "secure_sequence_number",
     "signature_hash",
@@ -48,6 +54,8 @@ FONT_SIZES = (10, 9, 8, 7, 6, 5)
 
 class SignOcaRequestSigner(models.Model):
     _inherit = "sign.oca.request.signer"
+    # As they are asked, which is also the order in which they can be dragged.
+    _order = "pan_sequence, id"
 
     # The link is the signature: only the mail to the signer carries it.
     access_token = fields.Char(groups=NO_ACCESS)
@@ -118,6 +126,7 @@ class SignOcaRequestSigner(models.Model):
             raise UserError(
                 self.env._("The signers of a sent request can no longer change.")
             )
+        self.request_id._pan_check_not_scheduled()
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -206,7 +215,11 @@ class SignOcaRequestSigner(models.Model):
                 for key, value in info["partner"].items()
                 if isinstance(value, str) and pdf_pages.unprintable(value)
             ],
-            "refuse_url": f"/pan_sign/refuse/{signer.id}/{signer.access_token}",
+            "refuse_url": f"/pan_sign/refuse/{signer.id}/{signer._pan_token()}",
+            "documents": [
+                {"id": d.id, "name": d.name, "page": d.first_page}
+                for d in request._pan_envelope()
+            ],
         }
         return info
 
@@ -237,6 +250,8 @@ class SignOcaRequestSigner(models.Model):
             raise UserError(stopped)
         if not signer.pan_email:
             signer.pan_email = signer.partner_id.email
+        if by := own(self.env, "pan_in_person_by"):
+            signer.pan_in_person_by = by
         signer = signer.with_context(
             pan_sheets=pdf_pages.sheets(request._pan_document())
         )
@@ -253,7 +268,9 @@ class SignOcaRequestSigner(models.Model):
             request._pan_finalize()
         else:
             request._pan_invite_next()
-        return result
+        signer._pan_signed_in_person()
+        # Back to the link that this signature came in by.
+        return dict(result, url=signer._pan_url())
 
     def _pan_refuse(self, reason, access_token=False):
         """The signer says no: nobody can sign any more and the sender hears why."""
@@ -373,10 +390,13 @@ class SignOcaRequestSigner(models.Model):
     def _string_to_hash(self):
         """With the contact as it was at signing: merging contacts is no alteration."""
         text = super()._string_to_hash()
-        if not self.pan_signed_partner:
+        if not self.pan_signed_partner and not self.pan_in_person_by:
             return text
         values = json.loads(text)
-        values["partner_id"] = str(self.pan_signed_partner)
+        if self.pan_signed_partner:
+            values["partner_id"] = str(self.pan_signed_partner)
+        if self.pan_in_person_by:
+            values["pan_in_person_by"] = str(self.pan_in_person_by.id)
         return json.dumps(values, sort_keys=True, separators=(",", ":"))
 
     def _compute_altered_hash(self):

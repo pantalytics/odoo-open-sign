@@ -8,20 +8,39 @@ class IrAttachment(models.Model):
     def _pan_sign_locked(self):
         """The files of a request that went out: the document it is about, the signed
         PDF, and what came along with a request made in the Sign app used before."""
+        parts = self.sudo().filtered(
+            lambda a: a.res_model == "pan.sign.document" and a.res_id and a.res_field
+        )
+        if parts:
+            documents = self.env["pan.sign.document"].sudo()
+            documents = documents.browse(parts.mapped("res_id")).exists()
+            sent = documents.filtered(
+                lambda d: (
+                    d.request_id.state in ("0_sent", "2_signed", "3_cancel")
+                    or d.request_id.pan_scheduled_on
+                )
+            )
+            parts = parts.filtered(lambda a: a.res_id in sent.ids)
         files = self.sudo().filtered(
             lambda a: a.res_model == "sign.oca.request" and a.res_id
         )
         if not files:
-            return files
+            return parts
         requests = self.env["sign.oca.request"].sudo().browse(files.mapped("res_id"))
-        closed = requests.exists().filtered(lambda r: r.state != "1_draft")
+        closed = requests.exists().filtered(
+            lambda r: r.state != "1_draft" or r.pan_scheduled_on
+        )
         locked = files.filtered(
             lambda a: (
                 a.res_id in closed.ids
                 and (a.res_field or closed.browse(a.res_id).pan_imported)
             )
         )
-        return locked | (files & closed.pan_signed_attachment_id)
+        return (
+            parts
+            | locked
+            | (files & (closed.pan_signed_attachment_id | closed.pan_attachment_ids))
+        )
 
     def _pan_sign_error(self):
         return UserError(

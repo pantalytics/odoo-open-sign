@@ -18,13 +18,47 @@
         <t t-call="pan_sign.portal_page">
             <t t-set="document" t-value="signer.request_id" />
             <t t-set="company" t-value="document.company_id" />
+            <t t-set="here" t-value="signer._pan_is_here()" />
             <h2>You signed <t t-out="document.name" /></h2>
             <t t-if="document.state == '2_signed'">
                 <p>Everyone has signed. You also get the signed document by mail.</p>
-                <a class="btn btn-primary o_pan_sign_download" t-attf-href="/pan_sign/signed/{{ signer.id }}/{{ signer.access_token }}">Download the signed document</a>
+                <t t-if="not here">
+                    <a class="btn btn-primary o_pan_sign_download" t-attf-href="/pan_sign/signed/{{ signer.id }}/{{ signer.access_token }}">Download the signed document</a>
+                    <ul t-if="document._pan_envelope()" class="list-unstyled mt-3 o_pan_sign_parts">
+                        <li t-foreach="document._pan_envelope()" t-as="part" class="mb-2">
+                            <a t-attf-href="/pan_sign/signed/{{ signer.id }}/{{ signer.access_token }}/{{ part.id }}"><i class="fa fa-download me-2" /><t t-out="part.name" /></a>
+                        </li>
+                    </ul>
+                </t>
             </t>
             <p t-elif="document.state == '3_cancel'">This request was cancelled. The document is not signed by everyone.</p>
             <p t-else="">You get the signed document by mail once everyone has signed.</p>
+            <p t-if="signer._pan_next_here()">
+                <a class="btn btn-primary o_pan_sign_next" t-attf-href="/pan_sign/in_person/{{ document.id }}">Next signatory</a>
+            </p>
+            <p t-if="document.pan_redirect_url and not here" class="mt-3">
+                <a class="btn btn-secondary o_pan_sign_continue" rel="noreferrer noopener" t-att-href="document.pan_redirect_url">Continue</a>
+            </p>
+        </t>
+    </template>
+    <template id="portal_in_person">
+        <t t-call="pan_sign.portal_page">
+            <t t-set="company" t-value="document.company_id" />
+            <h2 t-out="document.name" />
+            <t t-if="document.state == '2_signed'">
+                <p>Everyone has signed.</p>
+            </t>
+            <t t-elif="document.state != '0_sent' or document._pan_is_expired() or document._pan_stopped()">
+                <p>This document can no longer be signed.</p>
+            </t>
+            <t t-else="">
+                <p>Next signatory</p>
+                <form t-foreach="document._pan_unsigned()" t-as="signer" method="post" class="mb-2" t-attf-action="/pan_sign/in_person/{{ document.id }}/{{ signer.id }}">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()" />
+                    <button type="submit" class="btn btn-primary btn-lg w-100 o_pan_sign_hand_over text-truncate"><t t-out="signer.partner_id.name" /> signs</button>
+                </form>
+            </t>
+            <a class="btn btn-secondary mt-3 o_pan_sign_back" t-attf-href="/odoo/sign.oca.request/{{ document.id }}">Back to Odoo</a>
         </t>
     </template>
     <template id="portal_closed">
@@ -53,12 +87,12 @@
             <t t-set="company" t-value="signer.request_id.company_id" />
             <h2>Refuse to sign</h2>
             <p t-out="signer.request_id.name" />
-            <form method="post" t-attf-action="/pan_sign/refuse/{{ signer.id }}/{{ signer.access_token }}">
+            <form method="post" t-attf-action="/pan_sign/refuse/{{ signer.id }}/{{ signer._pan_token() }}">
                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()" />
                 <label for="reason" class="form-label">Reason</label>
                 <textarea id="reason" name="reason" class="form-control mb-3" rows="4" maxlength="1000" />
                 <button type="submit" class="btn btn-primary">Refuse</button>
-                <a class="btn btn-secondary ms-2" t-att-href="signer.access_url">Back</a>
+                <a class="btn btn-secondary ms-2" t-att-href="signer._pan_url()">Back</a>
             </form>
         </t>
     </template>

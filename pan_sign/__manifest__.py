@@ -13,18 +13,27 @@
         "data/sign_data.xml",
         "data/mail_templates.xml",
         "data/ir_cron.xml",
+        "data/send_data.xml",
         "views/menus.xml",
         "views/sign_oca_request_views.xml",
         "views/sign_oca_template_views.xml",
+        "views/res_config_settings_views.xml",
         "wizards/pan_sign_send_views.xml",
+        "wizards/pan_sign_more_views.xml",
         "templates/portal.xml",
     ],
     "assets": {
+        "web.assets_backend": [
+            "pan_sign/static/src/backend/*",
+        ],
         "oca_sign.assets_frontend_sign": [
             "pan_sign/static/src/scss/sign_portal.scss",
             "pan_sign/static/src/js/fields.esm.js",
             "pan_sign/static/src/js/sign_portal.esm.js",
+            "pan_sign/static/src/js/sign_documents.esm.js",
+            "pan_sign/static/src/scss/sign_documents.scss",
             "pan_sign/static/src/xml/sign_portal.xml",
+            "pan_sign/static/src/xml/sign_documents.xml",
         ],
         "sign_oca.sign_assets": [
             "pan_sign/static/src/scss/pdf_viewer.scss",

@@ -1,0 +1,139 @@
+from odoo.exceptions import AccessError, UserError
+from odoo.tests import HttpCase, TransactionCase, tagged
+
+from .common import SignerCase, TemplateCase
+
+
+class ReplaceCase(TemplateCase):
+    def out(self, partners=None, **values):
+        partners = partners or self.signer_a
+        template = self.template
+        if len(partners) > 1:
+            template = self.make_template(self.role, self.other_role)
+        request = self.draft(
+            partners, template=template, **dict({"pan_may_replace": True}, **values)
+        )
+        request.action_send()
+        return request
+
+    def replace(self, signer, partner, email=None, user=None):
+        wizard = (
+            self.env["pan.sign.replace"]
+            .with_user(user or self.ann)
+            .create({"signer_id": signer.id, "partner_id": partner.id})
+        )
+        if email:
+            wizard.email = email
+        return wizard.action_replace()
+
+
+@tagged("post_install", "-at_install")
+class TestReplace(ReplaceCase, TransactionCase):
+    def test_somebody_else_signs(self):
+        request = self.out()
+        old = request.signer_ids
+        token = old.sudo().access_token
+        self.replace(old, self.signer_b)
+        new = request.signer_ids
+        self.assertEqual(new.partner_id, self.signer_b)
+        self.assertNotEqual(old, new)
+        self.assertNotIn(token, (new.sudo().access_token, old.sudo().access_token))
+        self.assertEqual(len(self.mails_to(self.signer_b)), 1)
+        log = self.logs(request).filtered(lambda x: x.action == "pan_replaced")
+        self.assertEqual(
+            log.pan_note,
+            "Ann Signer <ann@example.com> > Bob Signer <bob@example.com>",
+        )
+        self.assertEqual(log.uid, self.ann)
+        first = self.logs(request).filtered("signer_id")[:1]
+        self.assertEqual(first.signer_id.partner_id, self.signer_a)
+        self.assertFalse(old.sudo()._pan_is_open())
+        self.sign_all(new)
+        self.assertEqual(request.state, "2_signed")
+        self.assertFalse(request.pan_altered)
+
+    def test_another_address(self):
+        request = self.out()
+        old = request.signer_ids
+        with self.assertRaises(UserError):
+            self.replace(old, self.signer_a)
+        self.replace(
+            old, self.signer_a, "ann.new@example.com", self.sender_with_contacts()
+        )
+        new = request.signer_ids
+        self.assertNotEqual(old, new)
+        self.assertEqual(new.sudo().pan_email, "ann.new@example.com")
+        self.assertEqual(self.signer_a.email, "ann.new@example.com")
+
+    def sender_with_contacts(self):
+        self.ann.group_ids = [(4, self.env.ref("base.group_partner_manager").id)]
+        return self.ann
+
+    def test_off_unless_the_request_says_so(self):
+        request = self.out(pan_may_replace=False)
+        with self.assertRaises(UserError):
+            self.replace(request.signer_ids, self.signer_b)
+        with self.assertRaises(UserError):
+            request.pan_may_replace = True
+
+    def test_only_the_sender(self):
+        request = self.out()
+        for user in (self.bob, self.env.ref("base.user_admin")):
+            with self.assertRaises(AccessError):
+                request.signer_ids.with_user(user).action_pan_replace()
+            with self.assertRaises(AccessError):
+                request.signer_ids.with_user(user)._pan_replace(self.signer_b)
+
+    def test_not_who_signed(self):
+        request = self.out(self.signer_a | self.signer_b)
+        signed = request.signer_ids.filtered(lambda s: s.partner_id == self.signer_a)
+        self.sign_all(signed)
+        cara = self.env["res.partner"].create(
+            {"name": "Cara", "email": "c@example.com"}
+        )
+        with self.assertRaises(UserError):
+            self.replace(signed, cara)
+        self.replace(request.signer_ids - signed, cara)
+        self.assertEqual(request.signer_ids.partner_id, self.signer_a | cara)
+        self.sign_all(request.signer_ids - signed)
+        self.assertEqual(request.state, "2_signed")
+
+    def test_in_order_keeps_the_place(self):
+        request = self.out(self.signer_a | self.signer_b, pan_in_order=True)
+        first, second = request.signer_ids.sorted("pan_sequence")
+        cara = self.env["res.partner"].create(
+            {"name": "Cara", "email": "c@example.com"}
+        )
+        self.replace(second, cara)
+        # Asked when it is their turn.
+        self.assertFalse(self.mails_to(cara))
+        self.sign_all(first)
+        self.assertEqual(len(self.mails_to(cara)), 1)
+        self.assertFalse(self.mails_to(self.signer_b))
+
+    def test_who_was_replaced_sees_nothing_any_more(self):
+        request = self.out(self.bob.partner_id)
+        mine = self.env["sign.oca.request"].with_user(self.bob)
+        self.assertIn(request, mine.search([]))
+        self.replace(request.signer_ids, self.signer_b)
+        self.assertNotIn(request, mine.search([]))
+        with self.assertRaises(AccessError):
+            mine.browse(request.id).read(["name"])
+
+
+@tagged("post_install", "-at_install")
+class TestReplacePortal(ReplaceCase, SignerCase, HttpCase):
+    def test_the_old_link_is_dead(self):
+        request = self.out()
+        old = request.signer_ids.sudo()
+        url = old.access_url
+        base = f"{old.id}/{old.access_token}"
+        self.assertEqual(self.url_open(f"/sign_oca/content/{base}").status_code, 200)
+        self.replace(old, self.signer_b)
+        for path in (f"/sign_oca/content/{base}", f"/pan_sign/refuse/{base}"):
+            self.assertNotIn(
+                "application/pdf", self.url_open(path).headers["Content-Type"]
+            )
+        self.assertNotIn("sign_oca_backend", self.url_open(url).text)
+        self.sign(request.signer_ids.sudo())
+        self.assertEqual(request.state, "2_signed")

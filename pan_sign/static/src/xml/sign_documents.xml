@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-inherit="sign_oca.SignOcaPdfPortal" t-inherit-mode="extension">
+        <xpath expr="//iframe" position="before">
+            <nav t-if="panDocuments.length" class="o_pan_sign_documents d-flex gap-2 px-3 py-2">
+                <button
+                    t-foreach="panDocuments"
+                    t-as="doc"
+                    t-key="doc.id"
+                    type="button"
+                    class="btn btn-secondary btn-sm text-nowrap"
+                    t-att-title="doc.name"
+                    t-on-click="() => this.panShowDocument(doc)"
+                    t-esc="doc.name"
+                />
+            </nav>
+        </xpath>
+    </t>
+</templates>

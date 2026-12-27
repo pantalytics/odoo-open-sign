@@ -3,8 +3,11 @@ import json
 from io import BytesIO
 
 from PIL import Image, ImageDraw
+from reportlab.pdfgen import canvas
 
+from odoo.tests import new_test_user
 from odoo.tools import misc
+from odoo.tools.pdf import PdfReader
 
 
 def sample_pdf():
@@ -109,3 +112,109 @@ class SignerCase(PanSignCase):
             items[key] = item
         self.rpc(f"/sign_oca/sign/{base}", items=items)
         return info
+
+
+def pdf_of(*texts):
+    """A PDF with a page for each of these words."""
+    buf = BytesIO()
+    page = canvas.Canvas(buf)
+    for text in texts:
+        page.drawString(72, 700, text)
+        page.showPage()
+    page.save()
+    return buf.getvalue()
+
+
+def words(pdf):
+    """What is on each page of a PDF."""
+    return [page.extract_text().strip() for page in PdfReader(BytesIO(pdf)).pages]
+
+
+class TemplateCase(PanSignCase):
+    """A template that Ann made, with a signature for each of two roles on page 1."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        group = "sign_oca.sign_oca_group_user"
+        cls.ann = new_test_user(cls.env, "make_ann", group, email="a@us.example.com")
+        cls.bob = new_test_user(cls.env, "make_bob", group, email="b@us.example.com")
+        cls.role = cls.env.ref("pan_sign.sign_role_signer_1")
+        cls.other_role = cls.env.ref("pan_sign.sign_role_signer_2")
+        cls.template = cls.make_template(cls.role)
+
+    @classmethod
+    def make_template(cls, *roles, pdf=None):
+        signature = cls.env.ref("sign_oca.sign_field_signature")
+        return (
+            cls.env["sign.oca.template"]
+            .with_user(cls.ann)
+            .create(
+                {
+                    "name": "Lease",
+                    "data": base64.b64encode(pdf or pdf_of("Lease")),
+                    "item_ids": [
+                        (
+                            0,
+                            0,
+                            {
+                                "field_id": signature.id,
+                                "role_id": role.id,
+                                "position_x": 10,
+                                "position_y": 10 + 20 * number,
+                                "width": 20,
+                                "height": 5,
+                            },
+                        )
+                        for number, role in enumerate(roles)
+                    ],
+                }
+            )
+        )
+
+    def draft(self, partners=None, user=None, template=None, **values):
+        """A request from the template, not sent yet."""
+        user = user or self.ann
+        template = (template or self.template).with_user(user)
+        partners = partners or self.signer_a
+        roles = template.item_ids.role_id
+        return (
+            self.env["sign.oca.request"]
+            .with_user(user)
+            .create(
+                dict(
+                    template._pan_request_vals(),
+                    name="Lease",
+                    template_id=template.id,
+                    data=template.data,
+                    signatory_data=template._get_signatory_data(),
+                    signer_ids=[
+                        (0, 0, {"partner_id": p.id, "role_id": r.id, "pan_sequence": n})
+                        for n, (p, r) in enumerate(zip(partners, roles, strict=True), 1)
+                    ],
+                    **values,
+                )
+            )
+        )
+
+    def mails_to(self, partner):
+        return self.env["mail.message"].search(
+            [("partner_ids", "in", partner.ids)], order="id"
+        )
+
+    def sign_all(self, signer):
+        values = {"signature": signature_png(), "text": "Typed"}
+        signer.sudo().action_sign(
+            {
+                key: dict(item, value=values.get(item["field_type"]))
+                for key, item in signer.request_id.sudo().signatory_data.items()
+            }
+        )
+
+    def logs(self, request):
+        return self.env["sign.oca.request.log"].search(
+            [("request_id", "=", request.id), ("action", "!=", "create")], order="id"
+        )
+
+    def actions(self, request):
+        return self.logs(request).mapped("action")

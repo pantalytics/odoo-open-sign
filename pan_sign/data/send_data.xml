@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo noupdate="1">
+    <!-- Yours from the first install on: an upgrade does not change what you changed
+         here, and does not bring back what you deleted. A database from before this
+         was here gets it in migrations/19.0.1.7.0/post-migrate-send.py. -->
+    <record id="ir_cron_sign_scheduled" model="ir.cron" forcecreate="0">
+        <field name="name">Sign Pro: send scheduled requests</field>
+        <field name="model_id" ref="sign_oca.model_sign_oca_request" />
+        <field name="state">code</field>
+        <field name="code">model._cron_pan_sign_scheduled()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+        <field name="active" eval="True" />
+    </record>
+    <record id="mail_template_sign_copy" model="mail.template" forcecreate="0">
+        <field name="name">Sign Pro: copy of the signed document</field>
+        <field name="model_id" ref="sign_oca.model_sign_oca_request" />
+        <field name="subject">Signed: {{ object.name }}</field>
+        <field name="auto_delete" eval="False" />
+        <field name="body_html" type="html">
+<div style="margin: 0; padding: 0;">
+    <p>Hello <t t-out="ctx.get('pan_reader') or ''">Jane</t>,</p>
+    <p>Everyone has signed <strong t-out="object.name or ''">S00042</strong>. <t t-out="object.user_id.name or ''">Mitchell Admin</t> of <t t-out="object.company_id.name or ''">YourCompany</t> asked us to send you a copy. It is attached, with the audit trail on its last page.</p>
+</div>
+        </field>
+    </record>
+</odoo>

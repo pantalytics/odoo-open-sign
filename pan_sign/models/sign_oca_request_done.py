@@ -4,6 +4,7 @@ from odoo import fields, models
 from odoo.tools.pdf import merge_pdf
 
 from . import pdf_pages
+from .sign_oca_request_log import SENT
 
 
 class SignOcaRequest(models.Model):
@@ -41,13 +42,22 @@ class SignOcaRequest(models.Model):
                     "Simple electronic signature (eIDAS, Regulation (EU) No 910/2014, art. 3(10))"
                 ),
             ),
-            (
-                _("How signers were identified"),
-                _(
-                    "A personal link sent to the signer's email address. Whoever opens it can sign."
-                ),
-            ),
         ]
+        for number, document in enumerate(self._pan_envelope(), 1):
+            facts.append(
+                (
+                    _("Document %s", number),
+                    _(
+                        "%(name)s, pages %(pages)s, SHA-256 %(hash)s",
+                        name=document.name,
+                        pages=document.pages,
+                        hash=document.file_hash,
+                    ),
+                )
+            )
+        if copies := self.pan_cc_ids:
+            facts.append((_("Copy to"), ", ".join(copies.mapped("display_name"))))
+        facts += self._pan_identified_facts(logs)
         signer_rows = []
         for signer in self.signer_ids:
             sign_log = logs.filtered(
@@ -91,6 +101,15 @@ class SignOcaRequest(models.Model):
         return pdf_pages.audit_trail_page(
             _("Audit trail"), facts, signer_rows, event_rows, labels
         )
+
+    def _pan_identified_facts(self, logs):
+        """One line when it was the same for everyone, or one per signer."""
+        _ = self.env._
+        label = _("How signers were identified")
+        how = {s: s._pan_identified(logs) for s in self.signer_ids}
+        if len(set(how.values())) == 1:
+            return [(label, next(iter(how.values())))]
+        return [(label, f"{s.partner_id.name}: {text}") for s, text in how.items()]
 
     def _pan_finalize(self):
         self.ensure_one()
@@ -137,9 +156,11 @@ class SignOcaRequest(models.Model):
             "pan_sign.mail_template_sign_completed",
             attachment.ids,
         )
+        self._pan_send_copies(attachment)
 
-    def _pan_signed_name(self):
-        name = self.name[:-4] if self.name.lower().endswith(".pdf") else self.name
+    def _pan_signed_name(self, name=None):
+        name = name or self.name
+        name = name[:-4] if name.lower().endswith(".pdf") else name
         words = self._pan_for_everyone().env
         return words._("%(document)s (signed).pdf", document=name)
 
@@ -154,3 +175,25 @@ class SignOcaRequest(models.Model):
             return self._pan_signed_name(), pdf or request._pan_document()
         name = self.name if self.name.lower().endswith(".pdf") else f"{self.name}.pdf"
         return name, request._pan_document()
+
+
+class SignOcaRequestSigner(models.Model):
+    _inherit = "sign.oca.request.signer"
+
+    def _pan_identified(self, logs):
+        """How we know who signed, as it went and not as it was meant to go."""
+        self.ensure_one()
+        _ = self.env._
+        if self.pan_in_person_by:
+            return _(
+                "In person, on the device of %(user)s, who handed it over. Not with a link sent by mail.",
+                user=self.pan_in_person_by.name,
+            )
+        mine = logs.filtered(lambda log: log.signer_id == self)
+        signed = mine.filtered(lambda log: log.action == "sign")[-1:]
+        mailed = mine.filtered(lambda log: log.action in SENT)
+        if signed and not mailed and signed.uid.partner_id == self.partner_id:
+            return _("Logged in to Odoo as %(login)s.", login=signed.uid.login)
+        return _(
+            "A personal link sent to the signer's email address. Whoever opens it can sign."
+        )
