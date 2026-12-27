@@ -72,4 +72,33 @@ never from Enterprise's code.
 | Recruitment, Employees | there | From the record's menu |
 | Documents | there | In Open Documents |
 
+## Data that comes from an Enterprise database
+
+For who fills these apps from another database:
+
+| Enterprise's type of field | `sign.oca.field.field_type` |
+|---|---|
+| signature | `signature` |
+| initial | `pan_initial` |
+| text | `text` |
+| textarea | `pan_textarea` |
+| checkbox | `check` |
+| radio | `pan_radio`: a line per button, together by `pan_group`, two or more, one role |
+| selection | `pan_selection`, choices in `pan_options`, one on a line |
+| strikethrough | `pan_strikethrough` |
+| stamp | `pan_stamp` |
+
+- **Template line** (`sign.oca.template.item`): `pan_read_only`, `pan_align`,
+  `pan_options`, `pan_group`. **Field**: `pan_placeholder`, `pan_tip`, `pan_link` with
+  `pan_model_id` and `pan_path`. **Role**: `pan_extra_auth`.
+- **Template**: `pan_may_replace`, `pan_redirect_url`, `pan_favorite_user_ids`,
+  `pan_document_ids` (more than one file, joined in one PDF).
+- **Request**: `pan_cc_ids`, `pan_attachment_ids`, `pan_scheduled_on`,
+  `pan_may_replace`, `pan_redirect_url`, `pan_in_person`.
+- **What was signed elsewhere** comes in as finished PDFs on their record, not as signed
+  requests: our audit trail says what this Odoo saw. Evidence (`signed_on`, hashes, the
+  log) is written by signing only, and a default for it is ignored.
+- `pan_sign_certificate` and `pan_sign_sms` are not installed by an update of
+  `pan_sign`: install them with `-i` when wanted.
+
 Written by Rutger's AI agent (Pantalytics), not reviewed by a human.
