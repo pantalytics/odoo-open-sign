@@ -36,12 +36,36 @@ const {Odoo, Report, URL_BASE, check, chromium, download, fillSignature, link, m
         await settled(page);
     }
     /** Buttons of a form are in a menu when there is no room. */
-    async function press(page, name) {
-        const button = page.locator(".o_form_statusbar, .o_statusbar_buttons, .o-dropdown--menu").getByRole("button", {name, exact: true}).first();
-        if (!(await button.isVisible().catch(() => false))) {
-            await page.locator(".o_statusbar_buttons .dropdown-toggle, .o_cp_action_menus .dropdown-toggle").first().click();
+    async function press(page, method) {
+        const button = page.locator(`.o_form_view button[name=${method}]:visible, .o-dropdown--menu button[name=${method}]:visible`).first();
+        await page.locator(".o_form_statusbar").waitFor();
+        await settled(page);
+        if (!(await button.isVisible())) {
+            await page.locator(".o_form_statusbar .o_statusbar_buttons button:has(.oi-ellipsis-v, .fa-ellipsis-v)").click();
+            await settled(page);
         }
-        await page.getByRole("button", {name, exact: true}).or(page.getByRole("menuitem", {name, exact: true})).first().click();
+        await button.click();
+    }
+    /** Pick a contact: from the list below the field, or on a phone in a window. */
+    async function pick(page, field, who) {
+        const windows = await page.locator(".modal").count();
+        await field.click();
+        await settled(page);
+        if ((await page.locator(".modal").count()) > windows) {
+            const list = page.locator(".modal").last();
+            await list.locator(".o_kanban_record, .o_data_row").first().waitFor();
+            await settled(page);
+            const search = list.locator(".o_searchview_input");
+            if (!(await search.isVisible())) await list.locator(".o_control_panel button:has(.oi-search), .o_control_panel button:has(.fa-search)").first().click();
+            await search.pressSequentially(who.name);
+            await page.keyboard.press("Enter");
+            await settled(page);
+            await list.locator(".o_kanban_record, .o_data_row", {hasText: who.name}).first().click();
+        } else {
+            await field.fill(who.name);
+            await page.locator(".o-autocomplete--dropdown-item", {hasText: who.name}).first().click();
+        }
+        await settled(page);
     }
     async function template(name, roles = 1) {
         const field = (await odoo.search("sign.oca.field", [["field_type", "=", "signature"]], ["id"], {limit: 1}))[0].id;
@@ -70,20 +94,7 @@ const {Odoo, Report, URL_BASE, check, chromium, download, fillSignature, link, m
             ]);
             await settled(page);
             await modal.locator("[name=signer_ids]").getByText(/Add a line|Add/).first().click();
-            if (width >= 500) {
-                await modal.locator(".o_selected_row [name=partner_id] input").fill(ann.email);
-                await page.locator(".o-autocomplete--dropdown-item", {hasText: ann.name}).first().click();
-            } else {
-                const last = page.locator(".modal").last();
-                await last.waitFor();
-                await settled(page);
-                await shot(page, `window-signer-${width}`);
-                await page.locator(".modal").last().locator("[name=partner_id] input").fill(ann.email);
-                await page.locator(".o-autocomplete--dropdown-item, .o_kanban_record, .o_data_row", {hasText: ann.name}).first().click();
-                await settled(page);
-                const save = page.locator(".modal").last().getByRole("button", {name: /Save/}).first();
-                if (await save.isVisible().catch(() => false)) await save.click();
-            }
+            await pick(page, modal.locator(".o_selected_row [name=partner_id] input"), ann);
             await settled(page);
             await shot(page, `window-${width}`);
             await modal.locator(".modal-body").evaluate((el) => el.scrollTo(0, el.scrollHeight));
@@ -126,14 +137,14 @@ const {Odoo, Report, URL_BASE, check, chromium, download, fillSignature, link, m
             check(await page.locator(".alert [name=pan_scheduled_on]").isVisible(), "does not say when");
             await fits(page, "the request");
             await shot(page, `scheduled-${width}`);
-            await press(page, "Cancel Schedule");
+            await press(page, "action_pan_cancel_schedule");
             await settled(page);
             check(!(await request(id, ["pan_scheduled_on"])).pan_scheduled_on, "still scheduled");
-            await press(page, "Schedule");
+            await press(page, "action_pan_schedule");
             await modal.locator("[name=scheduled_on]").waitFor();
             await shot(page, `schedule-${width}`);
             await modal.getByRole("button", {name: "Discard"}).click();
-            await press(page, "Send");
+            await press(page, "action_send");
             await settled(page);
             check(await link(odoo, ann), "no mail");
         });
@@ -143,7 +154,7 @@ const {Odoo, Report, URL_BASE, check, chromium, download, fillSignature, link, m
             const id = await send(odoo, people, {in_person: true});
             for (const one of people) check(!(await link(odoo, one)), "a link was mailed");
             await openRequest(page, id);
-            await press(page, "Next Signatory");
+            await press(page, "action_pan_in_person");
             for (const one of people) {
                 const button = page.locator(".o_pan_sign_hand_over", {hasText: one.name});
                 await button.waitFor();
@@ -173,9 +184,7 @@ const {Odoo, Report, URL_BASE, check, chromium, download, fillSignature, link, m
             await page.locator("[name=action_pan_replace]").first().click();
             await modal.locator("[name=partner_id] input").waitFor();
             await settled(page);
-            await modal.locator("[name=partner_id] input").fill(bob.email);
-            await page.locator(".o-autocomplete--dropdown-item, .o_kanban_record", {hasText: bob.name}).first().click();
-            await settled(page);
+            await pick(page, modal.locator("[name=partner_id] input"), bob);
             check((await modal.locator("[name=email] input").inputValue()) === bob.email, "not the address of the new signer");
             await shot(page, `replace-${width}`);
             await modal.getByRole("button", {name: "Replace", exact: true}).click();
@@ -232,8 +241,10 @@ const {Odoo, Report, URL_BASE, check, chromium, download, fillSignature, link, m
                 await page.locator(".o_list_view .o_pan_sign_signer").first().waitFor();
                 await settled(page);
                 await shot(page, `requests-list-${width}`);
-                await page.goto(`${URL_BASE}/odoo/contacts?view_type=list`);
-                await page.locator(".o_searchview_input").fill(mark);
+                await page.goto(`${URL_BASE}/odoo/action-base.action_partner_form?view_type=list`);
+                await page.locator(".o_list_view .o_data_row").first().waitFor();
+                await settled(page);
+                await page.locator(".o_searchview_input").pressSequentially(mark);
                 await page.keyboard.press("Enter");
                 await page.locator(".o_facet_value").first().waitFor();
                 await settled(page);

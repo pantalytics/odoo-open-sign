@@ -7,6 +7,14 @@
         <field name="arch" type="xml">
             <xpath expr="//header/button[@name='cancel']" position="before">
                 <button
+                    string="Next Signatory"
+                    type="object"
+                    name="action_pan_in_person"
+                    class="btn-primary"
+                    invisible="not pan_in_person or not pan_is_sender or state != '0_sent'"
+                    groups="sign_oca.sign_oca_group_user"
+                />
+                <button
                     string="Send reminder"
                     type="object"
                     name="action_pan_remind"
@@ -15,14 +23,6 @@
                 />
             </xpath>
             <xpath expr="//header/button[@name='cancel']" position="before">
-                <button
-                    string="Next Signatory"
-                    type="object"
-                    name="action_pan_in_person"
-                    class="btn-primary"
-                    invisible="not pan_in_person or not pan_is_sender or state != '0_sent'"
-                    groups="sign_oca.sign_oca_group_user"
-                />
                 <button
                     string="Send Now"
                     type="object"
