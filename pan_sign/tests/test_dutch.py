@@ -57,6 +57,19 @@ class DutchCase:
                 missing.add(source)
         self.assertFalse(missing)
 
+    def test_odoo_reads_the_dutch_of_our_code(self):
+        """It skips an entry without this comment, or that is not in the pot beside it, and
+        shows the English."""
+        known = polib.pofile(file_path(f"{self.module}/i18n/{self.module}.pot"))
+        known = {entry.msgid for entry in known}
+        dutch = polib.pofile(file_path(f"{self.module}/i18n/nl.po"))
+        self.assertFalse({entry.msgid for entry in dutch} - known)
+        for entry in dutch:
+            for place, _line in entry.occurrences:
+                if place.startswith("code:"):
+                    kind = "python" if ".py" in place else "javascript"
+                    self.assertIn(f"odoo-{kind}", entry.comment, entry.msgid)
+
     def test_dutch_keeps_the_placeholders(self):
         for entry in polib.pofile(file_path(f"{self.module}/i18n/nl.po")):
             self.assertEqual(

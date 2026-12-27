@@ -131,7 +131,9 @@ class SignOcaRequest(models.Model):
         key = company.pan_seal_certificate_id.private_key_id
 
         def sign(data):
-            return key._sign(data, hashing_algorithm="sha256", formatting="raw")
+            signature = key._sign(data, hashing_algorithm="sha256", formatting="raw")
+            company._pan_seal_verify(signature, data)
+            return signature
 
         return pdf_seal.seal(
             pdf, certificate, chain, kind, sign, when, company.name, rect=rect

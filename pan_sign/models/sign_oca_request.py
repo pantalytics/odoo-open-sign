@@ -26,6 +26,7 @@ STATUS_FIELDS = {
     "pan_fields_hash",
     "pan_file_hash",
     "pan_imported",
+    "pan_joined_hash",
     "pan_last_sent",
     "pan_original_hash",
     "pan_original_kept",
@@ -35,11 +36,13 @@ STATUS_FIELDS = {
     "pan_record_digest",
     "pan_reminder_count",
     "pan_replaces_open",
+    "pan_scheduled_by",
     "pan_scheduled_on",
     "pan_share_id",
     "pan_signed_attachment_id",
     "pan_signed_hash",
     "pan_signed_pdf",
+    "pan_values",
     "signed",
     "state",
 }
@@ -245,6 +248,7 @@ class SignOcaRequest(models.Model):
         "pan_original_pdf",
         "pan_signed_hash",
         "pan_signed_pdf",
+        "pan_values",
         "signatory_data",
     )
     def _compute_pan_altered(self):
@@ -302,11 +306,13 @@ class SignOcaRequest(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        typed = any(vals.get("pan_joined_hash") for vals in vals_list)
         records = super().create(vals_list)
         records._pan_check_files()
-        status = self._pan_status_fields() - {"state"}
+        # The documents of a template are in it by now, with the hash of all of them.
+        status = self._pan_status_fields() - {"state", "pan_joined_hash"}
         if not self.env.su and any(
-            r.state != "1_draft" or any(r[name] for name in status)
+            typed or r.state != "1_draft" or any(r[name] for name in status)
             for r in records.sudo()
         ):
             raise AccessError(self.env._("A new request starts as a draft."))
@@ -366,7 +372,7 @@ class SignOcaRequest(models.Model):
         for record in self.sudo():
             if record.state not in ("1_draft", "0_sent"):
                 raise UserError(self.env._("This request is closed."))
-            record.pan_scheduled_on = False
+            record.write({"pan_scheduled_on": False, "pan_scheduled_by": False})
             super(SignOcaRequest, record).cancel()
 
     def _pan_document(self):
@@ -411,10 +417,8 @@ class SignOcaRequest(models.Model):
     def _pan_is_expired(self):
         self.ensure_one()
         until = self.pan_valid_until
-        # The day of whoever set it: the signer and the cron have no time zone here.
-        here = self.with_context(
-            tz=self.sudo().user_id.tz or self.env.context.get("tz")
-        )
+        # The day of the sender, whoever asks.
+        here = self.with_context(tz=self.sudo().user_id.tz or "UTC")
         return bool(until and until < fields.Date.context_today(here))
 
     def _pan_visitor(self):
@@ -586,7 +590,10 @@ class SignOcaRequest(models.Model):
             # sender can read, has one that opens for the signer only.
             if message:
                 message.with_context(pan_sign_invitation=False).body = message.body
-            signer.sudo().pan_last_mail_id = message
+            own = signer.sudo()
+            if own.pan_last_mail_id and own._pan_mail_went_out():
+                own.pan_mailed = True
+            own.pan_last_mail_id = message
 
     def _pan_mail_text(self, signer, template):
         """From the mail template, or the document and its link when that was deleted."""
@@ -634,8 +641,10 @@ class SignOcaRequest(models.Model):
         files = self.sudo().pan_attachment_ids if template_xmlid == INVITE else None
         self._pan_notify(signers, template_xmlid, files and files.ids)
 
-    def _pan_tell_sender(self, subject, text, detail=False, attachment_ids=None):
-        """Mail whoever sent the request, and leave a note there."""
+    def _pan_tell_sender(
+        self, subject, text, detail=False, attachment_ids=None, also=None
+    ):
+        """Mail whoever sent the request, and leave a note there. ``also``: a user."""
         self.ensure_one()
         body = Markup("<p>%s</p>") % text
         if detail:
@@ -644,7 +653,7 @@ class SignOcaRequest(models.Model):
         self.env["mail.thread"].sudo().message_notify(
             model=thread._name,
             res_id=thread.id,
-            partner_ids=self.user_id.partner_id.ids,
+            partner_ids=(self.user_id | (also or self.user_id)).partner_id.ids,
             subject=subject,
             body=body,
             author_id=self.env.ref("base.partner_root").id,
@@ -718,12 +727,7 @@ class SignOcaRequest(models.Model):
             raise UserError(changed)
         pdf = self._pan_document()
         pages = pdf_pages.checked_page_count(self.env, pdf)
-        if self.pan_document_ids and max(self.pan_document_ids.mapped("last_page")) != (
-            pages
-        ):
-            raise ValidationError(
-                _("The documents changed. Remove one and add it again.")
-            )
+        self._pan_check_documents()
         if any(item["page"] > pages for item in self.signatory_data.values()):
             raise ValidationError(
                 _("A field is on a page the document does not have. Place it again.")
@@ -753,6 +757,7 @@ class SignOcaRequest(models.Model):
                 "pan_managed": True,
                 "pan_posts_on_record": bool(source) and record._pan_may_post(source),
                 "pan_last_sent": fields.Datetime.now(),
+                "pan_scheduled_by": False,
                 "pan_scheduled_on": False,
                 "pan_original_hash": pdf_pages.sha256(record._pan_document()),
                 "pan_original_pdf": base64.b64encode(record._pan_document()),

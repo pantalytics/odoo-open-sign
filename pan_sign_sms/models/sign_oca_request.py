@@ -30,6 +30,19 @@ class SignOcaRequestSigner(models.Model):
     def _pan_evidence_fields(self):
         return super()._pan_evidence_fields() | EVIDENCE
 
+    def _pan_log_number(self, before):
+        name = self._fields["pan_sms_number"]._description_string(self.env)
+        number = self.sudo().pan_sms_number
+        self._set_action_log("pan_sms_number", pan_note=f"{name}: {before} > {number}")
+
+    def _pan_replace(self, partner):
+        """Also for the same contact at a new address the number is read again."""
+        before = self.sudo().pan_sms_number
+        new = super()._pan_replace(partner)
+        if before and before != new.sudo().pan_sms_number:
+            new._pan_log_number(before)
+        return new
+
     def action_pan_sms_number(self):
         """The contact has another number now: the code goes there from here on. For who
         may change the request, and in the log."""
@@ -50,10 +63,7 @@ class SignOcaRequestSigner(models.Model):
             if before == own.pan_sms_number:
                 continue
             own.pan_sms_code_hash = False
-            name = own._fields["pan_sms_number"]._description_string(self.env)
-            signer._set_action_log(
-                "pan_sms_number", pan_note=f"{name}: {before} > {own.pan_sms_number}"
-            )
+            signer._pan_log_number(before)
 
 
 class SignOcaRequestLog(models.Model):

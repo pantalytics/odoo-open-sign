@@ -87,6 +87,10 @@ class TestSmsSending(SmsStepCase, TemplateCase, HttpCase):
         new = request.signer_ids._pan_replace(self.signer_b.with_user(self.ann))
         self.assertEqual(new.pan_extra_auth, "sms")
         self.assertEqual(new.pan_sms_number, OTHER)
+        # Another number is an event in the log, as when it is read again by hand.
+        log = self.logs(request).filtered(lambda x: x.action == "pan_sms_number")
+        self.assertEqual(log.signer_id, new)
+        self.assertIn(f"{NUMBER} > {OTHER}", log.pan_note)
 
     def many(self):
         wizard = self.env["pan.sign.many"].with_user(self.ann)

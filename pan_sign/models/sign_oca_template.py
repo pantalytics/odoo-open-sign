@@ -216,9 +216,9 @@ class SignOcaTemplate(models.Model):
             },
         }
 
-    def _pan_request_vals(self, start=None):
+    def _pan_request_vals(self, start=None, sender=None):
         """What a request takes from its template, next to what sign_oca copies. Its days
-        count from the day it is sent."""
+        count from the day it is sent, where its sender is."""
         self.ensure_one()
         vals = {
             "pan_managed": True,
@@ -228,7 +228,8 @@ class SignOcaTemplate(models.Model):
             "pan_redirect_url": self.pan_redirect_url,
         }
         if self.pan_valid_days:
-            today = fields.Date.context_today(self, start or None)
+            here = self.with_context(tz=(sender or self.env.user).tz or "UTC")
+            today = fields.Date.context_today(here, start or None)
             vals["pan_valid_until"] = today + timedelta(days=self.pan_valid_days)
         return vals
 

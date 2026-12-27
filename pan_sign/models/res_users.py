@@ -1,6 +1,9 @@
 from odoo import fields, models
 from odoo.orm.models import NO_ACCESS
 
+# Not even through the files Odoo keeps them in.
+PICTURES = ("pan_sign_signature", "pan_sign_initials")
+
 
 class ResUsers(models.Model):
     _inherit = "res.users"

@@ -173,3 +173,48 @@ class TestMailProblem(PanSignCase, TransactionCase):
         self.env.invalidate_all()
         self.assertEqual(request.signer_ids.mapped("pan_last_mail_id"), kept)
         self.assertIn("Ann Signer", request.pan_mail_problem)
+
+
+@tagged("post_install", "-at_install")
+class TestIdentified(PanSignCase, TransactionCase):
+    """What the audit trail says about how we know who signed."""
+
+    def identified(self, signer):
+        """As it is for somebody who is not logged in as the signer."""
+        signer = signer.with_user(self.env.ref("base.public_user")).sudo()
+        logs = self.env["sign.oca.request.log"].sudo()
+        return signer._pan_identified(
+            logs.search([("request_id", "=", signer.request_id.id)])
+        )
+
+    def test_a_mail_that_went_out(self):
+        with mail_server():
+            request = self.send(self.signer_a)
+        self.assertIn("sent to the signer's email", self.identified(request.signer_ids))
+
+    @mute_logger("odoo.addons.mail.models.mail_mail")
+    def test_a_mail_that_did_not(self):
+        with no_mail_server():
+            request = self.send(self.signer_a)
+        words = self.identified(request.signer_ids)
+        self.assertNotIn("sent to", words)
+        self.assertIn("does not know of a mail", words)
+        with mail_server():
+            request.action_pan_send_again()
+        self.assertIn("sent to the signer's email", self.identified(request.signer_ids))
+        # The first one is still what it was.
+        with no_mail_server():
+            request.action_pan_remind()
+        self.assertIn("sent to the signer's email", self.identified(request.signer_ids))
+
+    def test_a_colleague_who_reads_in_odoo(self):
+        """Nothing was mailed: whoever used their link had it from their inbox."""
+        colleague = new_test_user(
+            self.env, "inbox", "base.group_user", notification_type="inbox"
+        )
+        colleague.partner_id.email = "inbox@example.com"
+        with mail_server():
+            request = self.send(colleague.partner_id)
+        self.assertNotIn("sent to", self.identified(request.signer_ids))
+        with self.assertRaises(AccessError):
+            request.signer_ids.with_user(colleague).pan_mailed = True

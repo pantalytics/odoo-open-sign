@@ -1,5 +1,7 @@
+import json
+
 from odoo.exceptions import AccessError, UserError
-from odoo.tests import HttpCase, TransactionCase, tagged
+from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 
 from .common import SignerCase, TemplateCase
 
@@ -137,3 +139,49 @@ class TestReplacePortal(ReplaceCase, SignerCase, HttpCase):
         self.assertNotIn("sign_oca_backend", self.url_open(url).text)
         self.sign(request.signer_ids.sudo())
         self.assertEqual(request.state, "2_signed")
+
+    def test_who_was_replaced_gets_nothing(self):
+        """Also logged in, with the button of the first mail in the inbox."""
+        portal = new_test_user(self.env, "out_portal", "base.group_portal")
+        portal.partner_id.email = "out@example.com"
+        for user in (self.bob, portal):
+            request = self.out(user.partner_id)
+            old = request.signer_ids.sudo()
+            self.replace(old, self.signer_b)
+            # Whatever token it still has or gets.
+            self.assertFalse(old.access_token)
+            old.access_token = "again"
+            self.sign(request.signer_ids.sudo())
+            self.assertEqual(request.state, "2_signed")
+            self.assertFalse(old._pan_may_read())
+            self.authenticate(user.login, user.login)
+            base = f"{old.id}/again"
+            for path in (
+                f"/pan_sign/open/{old.id}",
+                f"/pan_sign/signed/{base}",
+                f"/pan_sign/signed/{base}/1",
+                f"/pan_sign/refuse/{base}",
+            ):
+                with self.subTest(user=user.login, path=path):
+                    self.assertEqual(self.url_open(path).status_code, 404)
+            for path in (f"/sign_oca/content/{base}", f"/my/sign_requests/{old.id}"):
+                answer = self.url_open(path)
+                self.assertNotIn("application/pdf", answer.headers["Content-Type"])
+            for path in ("info", "sign"):
+                answer = self.url_open(
+                    f"/sign_oca/{path}/{base}",
+                    data=json.dumps({"params": {"items": {}}}),
+                    headers={"Content-Type": "application/json"},
+                )
+                self.assertNotIn("signatory", answer.text)
+                self.assertNotIn('"items"', answer.text)
+            self.authenticate(None, None)
+
+    def test_who_was_replaced_does_nothing_over_rpc(self):
+        request = self.out(self.bob.partner_id)
+        old = request.signer_ids
+        self.replace(old, self.signer_b)
+        mine = old.with_user(self.bob)
+        for call in (mine.get_info, lambda: mine.action_sign({})):
+            with self.assertRaises(AccessError):
+                call()

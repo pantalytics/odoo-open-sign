@@ -1,6 +1,8 @@
 import base64
 from datetime import timedelta
 
+from freezegun import freeze_time
+
 from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
@@ -95,6 +97,27 @@ class TestTemplates(PanSignCase, TransactionCase):
             fields.Date.context_today(request) + timedelta(days=10),
         )
         self.assertEqual(request.state, "0_sent")
+
+    def test_valid_until_is_a_day_of_the_sender(self):
+        """Whoever asks, and wherever the code runs."""
+        self.template.pan_valid_days = 1
+        self.ann.tz = "Pacific/Auckland"
+        with freeze_time("2026-06-10 13:00:00"):  # the 11th in Auckland
+            template = self.template.with_user(self.ann)
+            for tz in ("America/Los_Angeles", False):
+                vals = template.with_context(tz=tz)._pan_request_vals()
+                self.assertEqual(str(vals["pan_valid_until"]), "2026-06-12")
+        request = self.send(self.signer_a, valid_until="2099-01-01")
+        request.write({"pan_valid_until": "2026-06-10", "user_id": self.ann.id})
+        for user_tz, moment, expired in (
+            ("Pacific/Auckland", "2026-06-10 13:00:00", True),
+            (False, "2026-06-10 23:00:00", False),
+        ):
+            self.ann.tz = user_tz
+            with freeze_time(moment):
+                for tz in ("America/Los_Angeles", "Pacific/Auckland"):
+                    asks = request.with_context(tz=tz)
+                    self.assertEqual(asks._pan_is_expired(), expired, (user_tz, tz))
 
     def test_expired_request(self):
         request = self.send(self.signer_a, valid_until="2099-01-01")

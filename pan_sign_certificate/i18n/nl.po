@@ -202,6 +202,13 @@ msgid "Valid until"
 msgstr "Geldig tot"
 
 #. module: pan_sign_certificate
+#. odoo-python
 #: code:addons/pan_sign_certificate/models/sign_oca_request.py:0
 msgid "Copy of pages %(pages)s, without the digital seal. The sealed document is %(document)s."
 msgstr "Kopie van pagina's %(pages)s, zonder het digitale zegel. Het verzegelde document is %(document)s."
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/res_company.py:0
+msgid "The private key is not the one of this certificate."
+msgstr "De privésleutel hoort niet bij dit certificaat."

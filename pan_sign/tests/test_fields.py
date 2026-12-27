@@ -202,7 +202,7 @@ class TestFieldTypes(FieldCase, TransactionCase):
             request = self.draft()
             [item] = self.place(request, "pan_stamp")
             request.action_send()
-            offered = request.signatory_data[str(item["id"])]["pan_value"]
+            offered = request._pan_asked_items()[str(item["id"])]["pan_value"]
             self.assertIn("Stamp Works", offered)
             self.assertIn("Main Street 1", offered)
             with self.assertRaisesRegex(ValidationError, "not filled in"):
@@ -406,7 +406,7 @@ class TestFillIn(FieldCase, TransactionCase):
     def test_read_only_is_what_was_sent(self):
         request, item = self.sent(self.linked("city"), pan_read_only=True)
         self.assertEqual(
-            request.signatory_data[str(item["id"])]["pan_value"], "Utrecht"
+            request._pan_asked_items()[str(item["id"])]["pan_value"], "Utrecht"
         )
         log = self.env["sign.oca.request.log"].search([("request_id", "=", request.id)])
         notes = log.filtered(lambda line: line.action == "pan_saved").mapped("pan_note")
@@ -429,7 +429,7 @@ class TestFillIn(FieldCase, TransactionCase):
     def test_from_the_record(self):
         request, item = self.sent(self.linked("ref", "record"), pan_read_only=True)
         self.assertEqual(
-            request.signatory_data[str(item["id"])]["pan_value"], "C-2026-7"
+            request._pan_asked_items()[str(item["id"])]["pan_value"], "C-2026-7"
         )
         users = self.env["ir.model"]._get("res.users")
         other = self.linked("login", "record", pan_model_id=users.id)
@@ -438,7 +438,7 @@ class TestFillIn(FieldCase, TransactionCase):
         with self.assertRaisesRegex(UserError, "cannot be filled in from this record"):
             self.sent(other, pan_read_only=True)
         request, item = self.sent(other)
-        self.assertFalse(request.signatory_data[str(item["id"])]["pan_value"])
+        self.assertFalse(request._pan_asked_items()[str(item["id"])]["pan_value"])
 
     def test_each_with_their_own_group(self):
         """Sign administrators without rights on models make them, users of Sign use them."""
@@ -459,7 +459,7 @@ class TestFillIn(FieldCase, TransactionCase):
         self.assertIn(form.record.id, shown)
         [item] = request.pan_add_items([{"field_id": form.record.id}])
         request.action_send()
-        kept = request.sudo().signatory_data[str(item["id"])]
+        kept = request._pan_asked_items()[str(item["id"])]
         self.assertEqual(kept["pan_value"], "C-2026-7")
 
     def test_read_only_without_a_value_is_not_sent(self):
@@ -498,7 +498,7 @@ class TestFillIn(FieldCase, TransactionCase):
                 request.action_send()
             request.sudo().set_item_data(item["id"], {"pan_read_only": False})
             request.action_send()
-        kept = request.sudo().signatory_data[str(item["id"])]
+        kept = request._pan_asked_items()[str(item["id"])]
         self.assertFalse(kept["pan_value"])
 
     def test_a_record_the_sender_may_not_read(self):
@@ -535,7 +535,7 @@ class TestFillIn(FieldCase, TransactionCase):
         self.signer_a.write({"lang": "nl_NL", "country_id": self.env.ref("base.nl").id})
         self.env.ref("base.nl").with_context(lang="nl_NL").name = "Nederland"
         request, item = self.sent(self.linked("country_id"), pan_read_only=True)
-        kept = request.signatory_data[str(item["id"])]
+        kept = request._pan_asked_items()[str(item["id"])]
         self.assertEqual(kept["pan_value"], "Nederland")
 
     def test_one_signer_does_not_get_what_is_for_another(self):

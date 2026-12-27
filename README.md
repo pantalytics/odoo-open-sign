@@ -98,7 +98,8 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
   more than a million characters, a link that is broken off over lines is not found.
 - **A sent request is fixed.** Its document, fields, signers and status
   change by signing, refusing or cancelling only, not by editing a record or
-  its attachment, and a request that was ever sent cannot be deleted, also
+  its attachment. Of several documents in one request, the files cannot be replaced
+  before sending either. A request that was ever sent cannot be deleted, also
   after cancelling. The log is added to and never
   changed, by administrators either. Someone with access to the database or
   the server can change anything; the hashes below are how that shows.
@@ -107,6 +108,14 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
   smaller to stay in its field; what does not fit is refused, and so are
   characters the document cannot print. A photo of a signature is kept at 1200 by
   600 pixels at most.
+- **What Odoo fills in for one signer is for that signer.** Colleagues who sign the
+  same request read it once it is signed, in the document. The sender sees it in the log.
+- **A request is scheduled by who schedules it.** Their name is in the log, also when it
+  goes out in the name of a colleague, and it is filled in with what both may read.
+- **A stored signature is its owner's.** An administrator of the settings does not get at
+  it in Odoo either.
+- **A public link stops** when its maker may no longer read the template. Whoever is
+  responsible for the template sees the links others made for it, and can stop them.
 - **What you are about to send is yours.** Nobody else reads or changes a send
   window that is still open, the uploaded PDF included.
 - **The file on the record is a copy.** The signed PDF with its audit trail
@@ -172,14 +181,16 @@ The audit trail page records:
   signed document before this page was added. Odoo keeps both files with the
   request;
 - per signer: name, the email address the link went to, signing time (UTC),
-  IP address and browser user agent;
+  IP address and browser user agent, and how we know who it was: a link that was mailed,
+  in person on the device of the sender, or logged in to Odoo. When no mail with the link
+  went out, it does not say so;
 - every event in order: created, sent, viewed, reminders, a changed last day,
   signed, completed, each with time, person and IP. A mail with a link is
   listed with the address it went to. When a link is used in a browser
   where someone else is logged in to Odoo, it names that user.
 
-It proves that someone who had the link mailed to that address signed at that
-time, from that IP address. It does not prove who was at the keyboard. The IP
+When the link was mailed, it proves that someone who had the link mailed to that address
+signed at that time, from that IP address. It does not prove who was at the keyboard. The IP
 address is the one Odoo sees: behind a proxy, turn on `proxy_mode`.
 
 The request compares its files with these hashes, and the signatures with the hash chain
@@ -192,7 +203,8 @@ file and its hash in the database is not noticed there; the mailed copy still sh
 
 With `pan_sign_certificate` and a certificate of your company, the signed PDF gets a
 digital seal: a PDF reader shows that it came from your company and was not changed
-since. It is the seal of the company, put on by the server at the server's time without a
+since. When the seal does not verify with the certificate, such as after the key was
+replaced, the document gets none and says none. It is the seal of the company, put on by the server at the server's time without a
 timestamp service. It does not make the signer's signature an advanced or qualified one.
 A code by SMS adds that the signer had that phone.
 

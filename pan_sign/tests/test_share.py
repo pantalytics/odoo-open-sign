@@ -317,6 +317,39 @@ class TestShareRights(ShareCase, TransactionCase):
         self.share.with_user(self.boss).action_stop()
         self.assertEqual(self.share.state, "stopped")
 
+    def test_a_template_its_maker_may_not_read_any_more(self):
+        self.assertEqual(self.share.state, "open")
+        self.template.sudo().write(
+            {"pan_user_id": self.bob.id, "pan_user_ids": [(6, 0, self.bob.ids)]}
+        )
+        share = self.share.with_user(self.env.ref("base.public_user")).sudo()
+        self.assertEqual(share.state, "stopped")
+        self.assertIn("not in use", share._pan_ask("Vera Visitor", "vera@example.com"))
+        self.assertFalse(self.requests())
+        self.template.sudo().pan_user_ids = [(4, self.ann.id)]
+        self.assertEqual(share.state, "open")
+
+    def test_a_maker_who_left_the_company(self):
+        other = self.env["res.company"].create({"name": "Elsewhere"})
+        self.ann.write({"company_ids": [(6, 0, other.ids)], "company_id": other.id})
+        self.assertEqual(self.share.sudo().state, "stopped")
+
+    def test_the_responsible_stops_a_link_of_another(self):
+        self.template.sudo().pan_user_id = self.bob
+        theirs = self.share.with_user(self.bob)
+        self.assertIn(theirs, self.template.with_user(self.bob).pan_share_ids)
+        self.assertFalse(theirs.url)
+        self.assertTrue(self.share.url)
+        with self.assertRaises(AccessError):
+            theirs.read(["access_token"])
+        for vals in ({"max_copies": 1000}, {"valid_until": "2099-01-01"}):
+            with self.assertRaises(AccessError):
+                theirs.write(vals)
+        theirs.action_stop()
+        self.assertEqual(self.share.state, "stopped")
+        with self.assertRaises(AccessError):
+            self.share.stopped = False
+
     def test_one_signer(self):
         self.add_field(self.env.ref("pan_sign.sign_role_signer_2"))
         with self.assertRaises(UserError):
@@ -392,7 +425,7 @@ class TestShareFields(ShareCase, TransactionCase):
     def test_a_read_only_name_is_what_the_visitor_typed(self):
         self.place(self.env.ref("sign_oca.sign_field_name"))
         request = self.sent()
-        values = [i.get("pan_value") for i in request.signatory_data.values()]
+        values = [i.get("pan_value") for i in request._pan_asked_items().values()]
         self.assertIn("Vera Visitor", values)
         self.assertNotIn("vera@example.com", values)
         self.assertFalse(request.pan_altered)
@@ -423,13 +456,13 @@ class TestShareFields(ShareCase, TransactionCase):
             )
         request = self.requests()[-1:]
         self.assertEqual(request.signer_ids.partner_id, self.signer_a)
-        values = [i.get("pan_value") for i in request.signatory_data.values()]
+        values = [i.get("pan_value") for i in request._pan_asked_items().values()]
         self.assertNotIn("Utrecht", values)
         request.cancel()
         self.assertFalse(
             self.share.with_user(visitor).sudo()._pan_ask(self.signer_a.name, email)
         )
         values = [
-            i.get("pan_value") for i in self.requests()[-1:].signatory_data.values()
+            i.get("pan_value") for i in self.requests()[-1:]._pan_asked_items().values()
         ]
         self.assertIn("Utrecht", values)

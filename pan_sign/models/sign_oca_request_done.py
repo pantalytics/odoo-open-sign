@@ -238,13 +238,27 @@ class SignOcaRequestSigner(models.Model):
             )
         mine = logs.filtered(lambda log: log.signer_id == self)
         signed = mine.filtered(lambda log: log.action == "sign")[-1:]
-        mailed = mine.filtered(lambda log: log.action in SENT)
+        mailed = (
+            mine.filtered(lambda log: log.action in SENT) and self._pan_mail_went_out()
+        )
         if signed and not mailed and signed.uid.partner_id == self.partner_id:
             return _("Logged in to Odoo as %(login)s.", login=signed.uid.login)
         if self.request_id.pan_share_id:
-            return _(
-                "The signer typed a name and an email address on a public page. Nobody checked the name. A personal link was sent to that address. Whoever opens it can sign."
+            typed = _(
+                "The signer typed a name and an email address on a public page. Nobody checked the name."
             )
+            if mailed:
+                return f"{typed} " + _(
+                    "A personal link was sent to that address. Whoever opens it can sign."
+                )
+            return f"{typed} {self._pan_not_mailed()}"
+        if not mailed:
+            return self._pan_not_mailed()
         return _(
             "A personal link sent to the signer's email address. Whoever opens it can sign."
+        )
+
+    def _pan_not_mailed(self):
+        return self.env._(
+            "A personal link. Odoo does not know of a mail with it that went out. Whoever has the link can sign."
         )

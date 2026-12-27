@@ -1,10 +1,11 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 from freezegun import freeze_time
 
 from odoo import fields
 from odoo.exceptions import AccessError, UserError
-from odoo.tests import TransactionCase, tagged
+from odoo.tests import TransactionCase, new_test_user, tagged
 
 from .common import TemplateCase
 
@@ -156,3 +157,67 @@ class TestSchedule(TemplateCase, TransactionCase):
         self.assertGreaterEqual(
             request.pan_valid_until, self.moment.date() + timedelta(days=4)
         )
+
+    def for_a_colleague(self, login="plans"):
+        """A manager sets up a request in the name of somebody who reads more."""
+        boss = new_test_user(
+            self.env,
+            login,
+            "sign_oca.sign_oca_group_manager",
+            email="plans@example.com",
+        )
+        request = self.draft(user=boss)
+        request.user_id = self.ann
+        return boss, request
+
+    def test_who_scheduled_it_sends_it(self):
+        boss, request = self.for_a_colleague()
+        request._pan_schedule(self.moment)
+        self.assertEqual(request.pan_scheduled_by, boss)
+        with self.assertRaises(AccessError):
+            request.pan_scheduled_by = self.ann
+        self.run_cron()
+        self.assertEqual(request.state, "0_sent")
+        self.assertFalse(request.pan_scheduled_by)
+        self.assertEqual(self.logs(request).mapped("uid"), boss)
+
+    def test_it_reads_with_the_rights_of_both(self):
+        self.signer_a.city = "Utrecht"
+        field = self.env["sign.oca.field"].create(
+            {
+                "name": "City",
+                "field_type": "text",
+                "pan_link": "signer",
+                "pan_path": "city",
+            }
+        )
+        special = self.env["res.groups"].create({"name": "Reads cities"})
+        xmlid = {"module": "pan_sign", "name": "test_reads_cities"}
+        self.env["ir.model.data"].create(
+            dict(xmlid, model="res.groups", res_id=special.id)
+        )
+        column = self.env["res.partner"]._fields["city"]
+        for reads in ("ann", "boss", "both"):
+            boss, request = self.for_a_colleague(f"plans_{reads}")
+            [item] = request.pan_add_items([{"field_id": field.id}])
+            boss.group_ids -= special
+            self.ann.group_ids -= special
+            if reads != "boss":
+                self.ann.group_ids += special
+            if reads != "ann":
+                boss.group_ids += special
+            request._pan_schedule(self.moment)
+            with patch.object(column, "groups", "pan_sign.test_reads_cities"):
+                self.run_cron()
+            self.assertEqual(request.state, "0_sent")
+            offered = request._pan_asked_items()[str(item["id"])]["pan_value"]
+            self.assertEqual(offered, "Utrecht" if reads == "both" else False, reads)
+
+    def test_who_scheduled_it_hears_that_it_failed(self):
+        boss, request = self.for_a_colleague()
+        request._pan_schedule(self.moment)
+        self.signer_a.email = False
+        self.run_cron()
+        self.assertFalse(request.pan_scheduled_by)
+        for user in (boss, self.ann):
+            self.assertIn("Not sent", self.mails_to(user.partner_id)[-1:].subject)

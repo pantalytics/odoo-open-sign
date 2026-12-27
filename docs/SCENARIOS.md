@@ -148,6 +148,7 @@ script here, `✗` was not run, with the reason.
 | D14 | Four signers in order with long addresses, each reminded three times | Every event is in the audit trail | unit, by hand |
 | D15 | A scan without text, a page of A0, a page without content, the same page twice, 120 pages of links to each other, a comment, a form value that was never drawn | Signs, and all of it is still there | by hand |
 | D16 | A PDF whose first page is cut off halfway in its compressed text, signed at the bottom of the last page | The sender is told | ✗ the page of the signer stays without fields |
+| D17 | One of several documents, or the PDF they are joined in, replaced through its attachment before sending, in a request or a template | Refused; replaced in the database, it cannot be sent | unit |
 
 ## Templates
 
@@ -171,6 +172,8 @@ script here, `✗` was not run, with the reason.
 | F07 | Sender | Links a field to something they may not read | Read only: refused; offered: left empty | unit |
 | F08 | Signer | Posts an option that is not there, or two buttons of one choice | Refused | unit |
 | F09 | Anyone | Changes the fields in the database after sending | Altered, nobody can sign | unit |
+| F10 | Colleague who signs too | Reads the fields and the log over RPC | Not what was offered or filled in for another signer | unit |
+| F11 | Administrator of the settings | Reads or replaces a stored signature through its file | Refused | unit |
 
 ## More ways to send
 
@@ -185,6 +188,11 @@ script here, `✗` was not run, with the reason.
 | E07 | Sender | A star, counters and the menu of templates | As shown | browser |
 | E08 | Administrator | The settings | Kept | browser |
 | E09 | Everybody | Any of these screens | No script error | browser |
+| E10 | Colleague or customer with a login | Was replaced, and opens the button of the first mail | 404, also for the signed PDF | http |
+| E11 | Manager | Schedules in the name of a colleague who may read more | The manager is in the log; a field gets only what both may read | unit |
+| E12 | Signer | Signs with a link that was not mailed: in person, opened in Odoo, or the mail failed | The audit trail does not say it was sent to their address | unit, http |
+| E13 | Second in order | Reads one of several documents over RPC before their turn | Nothing | unit |
+| E14 | Anyone | Looks at a request from another time zone than the sender | Valid until is a day of the sender | unit |
 
 ## Public link
 
@@ -193,6 +201,8 @@ script here, `✗` was not run, with the reason.
 | L01 | Visitor | Types name and address on the page of the link | A personal link by mail; the trail says the name was not checked | http |
 | L02 | Visitor | A link that was stopped, is past its day or used up | "Not in use any more" | http |
 | L03 | Sender | Shares a template with a read only field from Odoo | Refused, says why | unit |
+| L04 | Sender | May no longer read the template of their link, or left the company | The link is stopped | unit |
+| L05 | Responsible for a template | Looks at links others made for it | Sees and stops them, does not get the link itself | unit |
 
 ## Code by SMS
 
@@ -202,6 +212,7 @@ script here, `✗` was not run, with the reason.
 | C02 | Signer | The text cannot be sent | Has to wait, the sender is told; the check is not skipped | unit |
 | C03 | Sender | A signer without a mobile number | Refused at sending | unit |
 | C04 | Signer | A real phone | Gets the text | ✗ costs credits |
+| C05 | Sender | Replaces a signer whose code goes to another number | The log has both numbers | unit |
 
 ## Seal and frame
 
@@ -211,6 +222,7 @@ script here, `✗` was not run, with the reason.
 | Z02 | Company | The certificate is past its day | Signed without a seal, the trail claims none, the sender is told | unit |
 | Z03 | Anyone | Downloads one document of a sealed envelope | It says it is a copy without the seal | unit |
 | Z04 | Anyone | Opens it in Adobe Reader | Valid seal | ✗ no Adobe Reader here |
+| Z05 | Company | The private key is replaced by one of another certificate | The settings say so; signed without a seal, the trail claims none | unit |
 
 ## Quotations
 

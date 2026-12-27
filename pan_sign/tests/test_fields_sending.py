@@ -8,7 +8,7 @@ from datetime import timedelta
 from freezegun import freeze_time
 
 from odoo import fields
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 
 from .common import SignerCase, TemplateCase, pdf_of, signature_png
@@ -34,9 +34,7 @@ class SendFieldsCase(TemplateCase):
 
     def item(self, request, name):
         [found] = [
-            item
-            for item in request.sudo().signatory_data.values()
-            if item["name"] == name
+            item for item in request._pan_asked_items().values() if item["name"] == name
         ]
         return found
 
@@ -80,7 +78,7 @@ class TestFieldsSending(SendFieldsCase, TransactionCase):
         self.assertFalse(request.pan_fields_hash)
         log = self.logs(request).filtered(lambda line: line.action == "pan_not_sent")
         self.assertIn("You may not read", log.pan_note)
-        self.assertNotIn("Utrecht", str(request.sudo().signatory_data))
+        self.assertNotIn("Utrecht", str(request._pan_asked_items()))
 
     def test_the_fields_are_moved_before_they_are_hashed(self):
         request = self.draft()
@@ -131,6 +129,55 @@ class TestFieldsSending(SendFieldsCase, TransactionCase):
             {"Utrecht": "Utrecht", "Gent": "Gent"},
         )
 
+    def test_a_colleague_does_not_read_what_was_read_for_another(self):
+        """Offered or read only: they sign the same request and read its fields."""
+        for read_only in (False, True):
+            self.signer_a.city = "Utrecht"
+            template = self.make_template(self.role, self.other_role)
+            colleague = new_test_user(
+                self.env, f"reads_{read_only}", "base.group_user", email="r@example.com"
+            )
+            request = self.draft(
+                self.signer_a | colleague.partner_id, template=template
+            )
+            number = str(
+                self.linked(request, "city", read_only=read_only, role_id=self.role.id)
+            )
+            request.action_send()
+            for user in (colleague, self.ann):
+                [kept] = request.with_user(user).read(["signatory_data"])
+                self.assertIn(number, kept["signatory_data"])
+                self.assertNotIn("Utrecht", str(kept))
+                with self.assertRaises(AccessError):
+                    request.with_user(user).read(["pan_values"])
+            mine, theirs = request.signer_ids.sudo().sorted("pan_sequence")
+            self.assertIn("Utrecht", str(mine.get_info()["items"]))
+            self.assertNotIn("Utrecht", str(theirs.get_info()["items"]))
+            # It is still part of what was sent.
+            self.assertFalse(request.pan_altered)
+            request.sudo().pan_values = {number: "Gent"}
+            request.invalidate_recordset()
+            self.assertIn("Fields", request.pan_altered)
+
+    def test_a_sign_user_who_signs_reads_no_values_in_the_log(self):
+        self.signer_a.city = "Utrecht"
+        template = self.make_template(self.role, self.other_role)
+        request = self.draft(self.signer_a | self.bob.partner_id, template=template)
+        self.linked(request, "city", role_id=self.role.id)
+        request.action_send()
+        mine = [("request_id", "=", request.id)]
+        notes = {
+            user: str(
+                self.env["sign.oca.request.log"]
+                .with_user(user)
+                .search(mine)
+                .mapped("pan_note")
+            )
+            for user in (self.ann, self.bob)
+        }
+        self.assertIn("Utrecht", notes[self.ann])
+        self.assertNotIn("Utrecht", notes[self.bob])
+
     # -- somebody else -----------------------------------------------------
 
     def test_another_signer_leaves_the_fields_alone(self):
@@ -138,12 +185,12 @@ class TestFieldsSending(SendFieldsCase, TransactionCase):
         request = self.draft(pan_may_replace=True)
         number = str(self.linked(request, "city", read_only=False))
         request.action_send()
-        before = request.sudo().signatory_data
+        before = request._pan_asked_items()
         self.assertEqual(before[number]["pan_value"], "Utrecht")
         info = request.signer_ids.sudo().get_info()
         self.assertEqual(info["items"][number]["pan_value"], "Utrecht")
         new = request.signer_ids._pan_replace(self.signer_b.with_user(self.ann))
-        self.assertEqual(request.sudo().signatory_data, before)
+        self.assertEqual(request._pan_asked_items(), before)
         self.assertFalse(request.pan_altered)
         # What was offered to Ann is not for Bob.
         self.assertNotIn("Utrecht", str(new.sudo().get_info()))

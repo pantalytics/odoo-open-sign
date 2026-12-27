@@ -29,6 +29,8 @@ class PanSignCase:
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # No test reaches the service of Odoo, whatever it forgets to mock.
+        cls.env["ir.config_parameter"].set_param("sms.endpoint", "http://localhost:9")
         cls.env = cls.env(context=dict(cls.env.context, mail_notrack=False))
         cls.env.user.email = "sender@example.com"
         cls.record = cls.env["res.partner"].create(

@@ -79,19 +79,36 @@ class PanSignShare(models.Model):
         "CHECK (max_copies > 0)", "A link needs a highest number of copies."
     )
 
-    @api.depends("access_token")
+    @api.depends("access_token", "user_id")
+    @api.depends_context("uid")
     def _compute_url(self):
+        """Who answers for the template sees that there is a link, not the link."""
+        user = self.env.user
+        every = user.has_group("sign_oca.sign_oca_group_manager")
         for share in self:
             path = f"/pan_sign/share/{share.id}/{share.access_token}"
-            share.url = share.get_base_url() + path if share.id else False
+            shown = share.id and (every or share.user_id == user)
+            share.url = share.get_base_url() + path if shown else False
 
-    @api.depends("stopped", "valid_until", "copies", "max_copies", "template_id.active")
+    @api.depends(
+        "stopped",
+        "valid_until",
+        "copies",
+        "max_copies",
+        "company_id",
+        "template_id.active",
+        "template_id.pan_group_ids",
+        "template_id.pan_user_id",
+        "template_id.pan_user_ids",
+        "user_id.active",
+        "user_id.company_ids",
+        "user_id.group_ids",
+    )
     def _compute_state(self):
         for share in self:
             here = share.with_context(tz=share.sudo().user_id.tz)
             today = fields.Date.context_today(here)
-            template = share.sudo().template_id
-            if share.stopped or not template.active or not share.sudo().user_id.active:
+            if share.stopped or not share.sudo()._pan_maker_may_send():
                 share.state = "stopped"
             elif share.valid_until and share.valid_until < today:
                 share.state = "expired"
@@ -99,6 +116,19 @@ class PanSignShare(models.Model):
                 share.state = "full"
             else:
                 share.state = "open"
+
+    def _pan_maker_may_send(self):
+        """Whether its maker could still send this template themselves."""
+        self.ensure_one()
+        user, company, template = self.user_id, self.company_id, self.template_id
+        return (
+            template.active
+            and user.active
+            and company in user.company_ids
+            and template.with_user(user)
+            .with_context(allowed_company_ids=company.ids)
+            .has_access("read")
+        )
 
     def _compute_display_name(self):
         for share in self:
@@ -114,6 +144,8 @@ class PanSignShare(models.Model):
             raise AccessError(self.env._("A new link starts with its template only."))
         shares = super().create(vals_list)
         for share in shares:
+            # Who may change the template may give it away.
+            share.template_id.check_access("write")
             share._check_template()
         return shares
 
@@ -122,16 +154,31 @@ class PanSignShare(models.Model):
             raise AccessError(
                 self.env._("Of a link, only its end can change. Make a new one.")
             )
+        if not self.env.su and any(
+            share.stopped and not vals.get("stopped", True) for share in self
+        ):
+            # Or its maker undoes what the responsible of the template did.
+            raise AccessError(
+                self.env._("Of a link, only its end can change. Make a new one.")
+            )
+        manager = self.env.su or self.env.user.has_group(
+            "sign_oca.sign_oca_group_manager"
+        )
+        if (
+            not manager
+            and any(share.sudo().user_id != self.env.user for share in self)
+            and vals.keys() - {"stopped"}
+        ):
+            raise AccessError(self.env._("You can only stop a link of somebody else."))
         return super().write(vals)
 
     def _check_template(self):
-        """Who may change the template may give it away. One signer: the visitor."""
+        """One signer: the visitor."""
         self.ensure_one()
         _ = self.env._
         template = self.template_id
         if not template:
             raise ValidationError(_("Pick the template to share."))
-        template.check_access("write")
         roles = template.item_ids.role_id
         if len(roles) != 1 or not all(template.item_ids.mapped("role_id")):
             raise UserError(
@@ -271,7 +318,8 @@ class PanSignShare(models.Model):
 
     def _pan_vals(self, name, address):
         template = self.sudo().template_id.with_context(bin_size=False)
-        last_day = fields.Date.context_today(self) + timedelta(days=VALID_DAYS)
+        here = self.with_context(tz=self.user_id.tz or "UTC")
+        last_day = fields.Date.context_today(here) + timedelta(days=VALID_DAYS)
         return {
             "name": template.name,
             "template_id": template.id,
@@ -282,7 +330,7 @@ class PanSignShare(models.Model):
             "company_id": self.company_id.id,
             "pan_message": template.pan_message,
             "pan_valid_until": last_day,
-            **template._pan_request_vals(),
+            **template._pan_request_vals(sender=self.user_id),
             "pan_share_id": self.id,
             # They asked themselves, or somebody else did in their name.
             "pan_reminder_days": 0,

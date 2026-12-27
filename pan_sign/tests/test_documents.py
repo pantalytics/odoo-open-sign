@@ -108,6 +108,70 @@ class TestDocuments(TemplateCase, TransactionCase):
         with self.assertRaises(UserError):
             file.with_user(self.env.ref("base.user_admin")).raw = b"other"
 
+    def files_of(self, record, field="data"):
+        return self.env["ir.attachment"].search(
+            [
+                ("res_model", "=", record._name),
+                ("res_id", "in", record.ids),
+                ("res_field", "=", field),
+            ]
+        )
+
+    def test_a_draft_is_not_changed_behind_its_list(self):
+        """The audit trail has the hash of each: that has to be of what is signed."""
+        self.add(self.template, "Annex", "Annex")
+        request = self.draft()
+        other = base64.b64encode(pdf_of("Other", "Other annex"))
+        for record in (request, self.template):
+            for file in (
+                self.files_of(record),
+                self.files_of(record.pan_document_ids, "file")[:1],
+            ):
+                self.assertTrue(file)
+                for user in (self.ann, self.env.ref("base.user_admin")):
+                    with self.assertRaises(UserError):
+                        file.with_user(user).datas = other
+            with self.assertRaises(AccessError):
+                record.with_user(self.ann).pan_joined_hash = "mine"
+        with self.assertRaises(AccessError):
+            self.draft(pan_joined_hash="mine")
+        request.action_send()
+        self.assertEqual(request.state, "0_sent")
+
+    def test_what_changed_anyway_is_not_sent(self):
+        self.add(self.template, "Annex", "Annex")
+        other = base64.b64encode(pdf_of("Other", "Other annex"))
+        whole, part = self.draft(), self.draft()
+        self.files_of(whole).sudo().datas = other
+        self.files_of(part.pan_document_ids, "file")[:1].sudo().datas = other
+        self.files_of(self.template).sudo().datas = other
+        self.env.invalidate_all()
+        for request in (whole, part, self.draft()):
+            self.assertEqual(len(request.pan_document_ids), 2)
+            with self.assertRaises(UserError) as caught:
+                request.action_send()
+            self.assertIn("The documents changed", str(caught.exception))
+            self.assertEqual(request.state, "1_draft")
+
+    def test_who_is_not_in_turn_reads_none(self):
+        template = self.make_template(self.role, self.other_role)
+        request = self.draft(
+            self.signer_a | self.bob.partner_id, template=template, pan_in_order=True
+        )
+        annex = self.add(request, "Annex", "Annex")
+        request.action_send()
+        theirs = annex.with_user(self.bob)
+        self.assertFalse(theirs.search_read([("id", "=", annex.id)], ["file"]))
+        with self.assertRaises(AccessError):
+            theirs.read(["file"])
+        self.assertFalse(request.with_user(self.bob).pan_document_ids)
+        self.sign_all(
+            request.signer_ids.filtered(lambda s: s.partner_id == self.signer_a)
+        )
+        self.env.invalidate_all()
+        self.assertTrue(theirs.search_read([("id", "=", annex.id)], ["file"]))
+        self.assertTrue(theirs.read(["file"]))
+
     def test_a_changed_file_shows(self):
         request = self.draft()
         annex = self.add(request, "Annex", "Annex")

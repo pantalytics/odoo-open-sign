@@ -3,9 +3,10 @@ from datetime import timedelta
 
 from odoo import fields
 from odoo.exceptions import AccessError, UserError
-from odoo.tests import HttpCase, tagged
+from odoo.tests import HttpCase, new_test_user, tagged
 
 from .common import SignerCase, TemplateCase, signature_png, words
+from .test_mail_problem import mail_server
 
 
 @tagged("post_install", "-at_install")
@@ -91,7 +92,8 @@ class TestInPerson(SignerCase, TemplateCase, HttpCase):
         self.authenticate("make_ann", "make_ann")
         self.hand_over(ann)
         self.sign_here(ann)
-        self.request.action_pan_remind()
+        with mail_server():
+            self.request.action_pan_remind()
         self.sign(bob)
         audit = "".join(" ".join(words(self.request._pan_download()[1])[1:]).split())
         self.assertIn("AnnSigner:Inperson", audit)
@@ -167,3 +169,22 @@ class TestInPerson(SignerCase, TemplateCase, HttpCase):
         self.assertFalse(own.pan_in_person_by)
         self.assertFalse(self.mails_to(self.signer_b))
         self.assertIn("Bob Signer", self.url_open(self.page).text)
+
+    def test_a_link_nobody_was_mailed(self):
+        """A colleague opens it in Odoo and gives it to somebody else."""
+        colleague = new_test_user(self.env, "gives_away", email="g@us.example.com")
+        request = self.draft(
+            self.signer_a | colleague.partner_id, template=self.both, pan_in_person=True
+        )
+        request.action_send()
+        signer = request.signer_ids.sudo().filtered(
+            lambda s: s.partner_id == colleague.partner_id
+        )
+        self.authenticate("gives_away", "gives_away")
+        self.url_open(f"/pan_sign/open/{signer.id}")
+        self.authenticate(None, None)
+        signer.invalidate_recordset()
+        self.assertTrue(signer.access_token)
+        self.sign(signer)
+        logs = self.logs(request)
+        self.assertNotIn("sent to", signer._pan_identified(logs))

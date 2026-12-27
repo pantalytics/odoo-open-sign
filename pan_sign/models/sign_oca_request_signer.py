@@ -26,6 +26,7 @@ EVIDENCE_FIELDS = {
     "pan_email",
     "pan_identified_by",
     "pan_in_person_by",
+    "pan_mailed",
     "pan_person_token",
     "pan_person_until",
     "pan_person_user_id",
@@ -85,6 +86,12 @@ class SignOcaRequestSigner(models.Model):
         ondelete="set null",
         groups=NO_ACCESS,
         help="The last one this signer got from us. Odoo keeps there how it went.",
+    )
+    pan_mailed = fields.Boolean(
+        string="Mailed",
+        readonly=True,
+        copy=False,
+        help="An earlier mail than the last one went out.",
     )
     pan_mail_problem = fields.Char(
         string="Mail did not arrive",
@@ -176,6 +183,8 @@ class SignOcaRequestSigner(models.Model):
         self.ensure_one()
         if not self.env.su and self.sudo().partner_id != self.env.user.partner_id:
             raise AccessError(self.env._("Only the signer can do this."))
+        if self.sudo().pan_replaced_on:
+            raise AccessError(self.env._("Only the signer can do this."))
         return self.sudo()
 
     def _pan_is_open(self):
@@ -183,6 +192,7 @@ class SignOcaRequestSigner(models.Model):
         request = self.request_id
         return (
             request.state == "0_sent"
+            and not self.pan_replaced_on
             and not self.signed_on
             and not request._pan_is_expired()
             and self._pan_is_turn()
@@ -192,6 +202,8 @@ class SignOcaRequestSigner(models.Model):
     def _pan_may_read(self):
         """The document: while they can sign it, and after they did."""
         self.ensure_one()
+        if self.pan_replaced_on:
+            return False
         state = self.request_id.state
         return (
             self._pan_is_open()
@@ -204,6 +216,25 @@ class SignOcaRequestSigner(models.Model):
         self.ensure_one()
         own = self.sudo()
         return own.partner_id.active and bool(own.partner_id.email or own.pan_email)
+
+    def _pan_mail_went_out(self):
+        """Whether a mail with the link left Odoo, as far as Odoo heard."""
+        self.ensure_one()
+        if self.pan_mailed:
+            return True
+        last = self.pan_last_mail_id
+        told = last.notification_ids.filtered(
+            lambda n: n.res_partner_id == self.partner_id
+        )
+        if not told:
+            # Odoo throws away old ones that were sent.
+            return bool(last)
+        # Who reads in Odoo got no mail.
+        return any(
+            n.notification_type == "email"
+            and n.notification_status in ("process", "pending", "sent")
+            for n in told
+        )
 
     def _pan_is_turn(self):
         self.ensure_one()
@@ -220,7 +251,8 @@ class SignOcaRequestSigner(models.Model):
         request = signer.request_id
         info["partner"]["pan_date"] = signer._pan_today()
         info["items"] = {
-            key: signer._pan_item_info(item) for key, item in info["items"].items()
+            key: signer._pan_item_info(item)
+            for key, item in request._pan_asked_items().items()
         }
         if signer._pan_is_unknown():
             info["partner"]["name"] = signer.pan_typed_name
@@ -395,7 +427,7 @@ class SignOcaRequestSigner(models.Model):
         """
         items = items if isinstance(items, dict) else {}
         clean, choices = {}, {}
-        for key, item in (self.request_id.signatory_data or {}).items():
+        for key, item in self.request_id._pan_asked_items().items():
             if item.get("role_id") != self.role_id.id:
                 continue
             sent = items.get(key)

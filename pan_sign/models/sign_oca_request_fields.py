@@ -2,9 +2,11 @@ import json
 
 from odoo import SUPERUSER_ID, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.orm.models import NO_ACCESS
 from odoo.tools import format_amount, format_date, format_datetime, formatLang
 
 from . import languages, pdf_pages
+from .own_context import own
 from .sign_oca_field import TEXTS, walk
 
 # One line through a text for about every line there is.
@@ -18,8 +20,11 @@ class SignOcaRequest(models.Model):
 
     A value from Odoo is read when the request is sent, with the rights of who sends it.
     One that is read only is part of what the signer is asked to sign: it is kept with
-    the field, it is in the log, and the hash of the fields covers it. Any other value
-    is an offer, and what counts is what the signer sends."""
+    the request, it is in the log, and the hash of the fields covers it. Any other value
+    is an offer, and what counts is what the signer sends.
+
+    Those values are not with the fields: every colleague who signs reads these. The
+    page to sign has the ones for its own signer."""
 
     _name = "sign.oca.request"
     _inherit = ["sign.oca.request", "pan.sign.fields"]
@@ -30,6 +35,8 @@ class SignOcaRequest(models.Model):
         readonly=True,
         help="Of the fields as they were sent: their place, options and read only values.",
     )
+
+    pan_values = fields.Json(string="Filled in", copy=False, groups=NO_ACCESS)
 
     # -- placing them ------------------------------------------------------
 
@@ -178,6 +185,9 @@ class SignOcaRequest(models.Model):
         rights of Odoo: whoever it is from, made it or started that code, all of them."""
         self.ensure_one()
         users = self.env.user
+        if own(self.env, "pan_scheduled"):
+            # Nobody gets to read more by scheduling in the name of somebody else.
+            return users | self.sudo().user_id
         if self.env.su:
             made_by = self.sudo().create_uid
             users = self.sudo().user_id
@@ -193,7 +203,7 @@ class SignOcaRequest(models.Model):
         request = self.sudo()
         readers = self._pan_readers()
         sheets = pdf_pages.sheets(request._pan_document())
-        data, notes = {}, []
+        data, values, notes = {}, {}, []
         for key, item in (request.signatory_data or {}).items():
             item = {k: v for k, v in item.items() if k != "pan_value"}
             item["value"] = False
@@ -207,7 +217,7 @@ class SignOcaRequest(models.Model):
                 item["required"] = False
                 item["pan_lines"] = max(1, round(high / LINE_HEIGHT))
             elif item["field_type"] == "pan_stamp":
-                item["pan_value"] = signer._pan_company_details(readers, item, box)
+                values[str(key)] = signer._pan_company_details(readers, item, box)
             elif item["field_type"] in TEXTS:
                 fixed = bool(item.get("pan_read_only"))
                 if item.get("default_value") == pdf_pages.DATE or not (
@@ -226,11 +236,11 @@ class SignOcaRequest(models.Model):
                         )
                 elif text and pdf_pages.unprintable(text):
                     text = False
-                item["pan_value"] = text
-        request.signatory_data = data
+                values[str(key)] = text
+        request.write({"signatory_data": data, "pan_values": values})
         # As the database gives it back.
-        request.flush_recordset(["signatory_data"])
-        request.invalidate_recordset(["signatory_data"])
+        request.flush_recordset(["signatory_data", "pan_values"])
+        request.invalidate_recordset(["signatory_data", "pan_values"])
         request.pan_fields_hash = request._pan_fields_digest()
         for note in notes:
             self._set_action_log("pan_saved", pan_note=note)
@@ -346,12 +356,22 @@ class SignOcaRequest(models.Model):
 
     # -- once it is out ----------------------------------------------------
 
+    def _pan_asked_items(self):
+        """The fields with what was read for them. Not for everyone: see pan_values."""
+        self.ensure_one()
+        request = self.sudo()
+        values = request.pan_values or {}
+        return {
+            key: dict(item, pan_value=values[key]) if key in values else dict(item)
+            for key, item in (request.signatory_data or {}).items()
+        }
+
     def _pan_fields_digest(self):
         """The fields as the signers were asked to fill them in, without what they did."""
         self.ensure_one()
         asked = {
             str(key): {k: v for k, v in item.items() if k != "value"}
-            for key, item in (self.sudo().signatory_data or {}).items()
+            for key, item in self._pan_asked_items().items()
         }
         text = json.dumps(asked, sort_keys=True, separators=(",", ":"))
         return pdf_pages.sha256(text.encode())

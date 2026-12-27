@@ -1,8 +1,9 @@
 import base64
 
 from cryptography import x509
-from cryptography.hazmat.primitives.asymmetric import ec, rsa
-from cryptography.hazmat.primitives.serialization import Encoding
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from cryptography.x509.oid import ExtensionOID
 
 from odoo import api, fields, models
@@ -73,6 +74,16 @@ class ResCompany(models.Model):
         ):
             return _("Only a certificate with an RSA or EC key can seal a document.")
         try:
+            fits = key._get_public_key_bytes(formatting="raw") == (
+                loaded.public_key().public_bytes(
+                    Encoding.DER, PublicFormat.SubjectPublicKeyInfo
+                )
+            )
+        except ValueError:
+            fits = False
+        if key.public or not fits:
+            return _("The private key is not the one of this certificate.")
+        try:
             usage = loaded.extensions.get_extension_for_oid(
                 ExtensionOID.KEY_USAGE
             ).value
@@ -86,6 +97,14 @@ class ResCompany(models.Model):
         return x509.load_pem_x509_certificate(
             base64.b64decode(certificate.with_context(bin_size=False).pem_certificate)
         )
+
+    def _pan_seal_verify(self, signature, data):
+        """Raises when a PDF reader would not accept this signature either."""
+        public = self._pan_seal_x509(self.sudo().pan_seal_certificate_id).public_key()
+        if isinstance(public, rsa.RSAPublicKey):
+            public.verify(signature, data, padding.PKCS1v15(), hashes.SHA256())
+        else:
+            public.verify(signature, data, ec.ECDSA(hashes.SHA256()))
 
     def _pan_seal_parts(self):
         """What the seal needs: the certificate, those above it and the kind of key."""

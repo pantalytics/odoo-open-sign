@@ -63,6 +63,9 @@ class SignOcaRequest(models.Model):
     pan_scheduled_on = fields.Datetime(
         string="Scheduled for", copy=False, readonly=True, index="btree_not_null"
     )
+    pan_scheduled_by = fields.Many2one(
+        "res.users", string="Scheduled by", copy=False, readonly=True
+    )
     pan_may_replace = fields.Boolean(
         string="Signers may be replaced",
         help="Whoever sent it can ask somebody else, or at another address, instead of a signer who has not signed.",
@@ -111,8 +114,9 @@ class SignOcaRequest(models.Model):
     # -- schedule ----------------------------------------------------------
 
     def _pan_schedule(self, moment, message=""):
-        """It leaves at this moment, sent by the cron as its sender. Checked now, so the
-        sender hears what is wrong while they are here, and again when it leaves."""
+        """It leaves at this moment, sent by the cron as whoever schedules it now.
+        Checked now, so they hear what is wrong while they are here, and again when it
+        leaves."""
         self.ensure_one()
         self.check_access("write")
         self._pan_check_unlocked()
@@ -124,7 +128,7 @@ class SignOcaRequest(models.Model):
             raise UserError(_("Signing in person cannot be scheduled."))
         sender = self.sudo().user_id
         here = fields.Datetime.context_timestamp(
-            self.with_context(tz=sender.tz or self.env.context.get("tz")), moment
+            self.with_context(tz=sender.tz or "UTC"), moment
         )
         if self.pan_valid_until and self.pan_valid_until < here.date():
             raise UserError(_("Valid until is before the day it is sent."))
@@ -136,7 +140,9 @@ class SignOcaRequest(models.Model):
             source.with_env(self.env).check_access("read")
         self.sudo()._pan_check_sendable()
         self._pan_keep_files()
-        vals = {"pan_scheduled_on": moment}
+        # Code of a cron has no user of its own.
+        by = self.env.user if self.env.user.active else sender
+        vals = {"pan_scheduled_on": moment, "pan_scheduled_by": by.id}
         if message:
             vals["pan_message"] = message
         self.sudo().write(vals)
@@ -158,7 +164,7 @@ class SignOcaRequest(models.Model):
     def action_pan_cancel_schedule(self):
         self.check_access("write")
         for request in self.filtered("pan_scheduled_on"):
-            request.sudo().pan_scheduled_on = False
+            request.sudo().write({"pan_scheduled_on": False, "pan_scheduled_by": False})
             request._set_action_log("pan_unscheduled")
 
     @api.model
@@ -175,18 +181,22 @@ class SignOcaRequest(models.Model):
         self._pan_send_queue()
 
     def _pan_send_scheduled(self):
-        """As its sender, with the rights they have now. What stops it is theirs to read."""
+        """As who scheduled it, with the rights they have now, and reading no more than
+        its sender may either. What stops it is theirs to read."""
         self.ensure_one()
         if not self.try_lock_for_update():
             return
-        sender = self.user_id
+        by = self.pan_scheduled_by
         words = self._pan_for_sender()
         try:
             with self.env.cr.savepoint():
-                if not sender.active:
+                if not by.active or not self.user_id.active:
                     raise UserError(words.env._("Whoever sent it has no login."))
-                self.with_user(sender).with_company(self.company_id).with_context(
-                    lang=words.env.lang, tz=sender.tz, pan_queue_mail=True
+                self.with_user(by).with_company(self.company_id).with_context(
+                    lang=words.env.lang,
+                    tz=by.tz,
+                    pan_queue_mail=True,
+                    pan_scheduled=Own(True),
                 ).action_send()
             return
         except psycopg2.OperationalError:
@@ -199,7 +209,7 @@ class SignOcaRequest(models.Model):
             _logger.exception("Sign request %s: not sent", self.id)
             reason = words.env._("Something went wrong. Try to send it yourself.")
         self.env.invalidate_all()
-        self.pan_scheduled_on = False
+        self.write({"pan_scheduled_on": False, "pan_scheduled_by": False})
         self._set_action_log("pan_not_sent", pan_note=reason)
         self._pan_tell_sender(
             words.env._("Not sent: %s", self.name),
@@ -208,6 +218,7 @@ class SignOcaRequest(models.Model):
                 document=self.name,
             ),
             reason,
+            also=by,
         )
 
     def _pan_send_queue(self):
@@ -546,7 +557,7 @@ class SignOcaRequestSigner(models.Model):
 
     def _pan_stands_in(self):
         """Whether this signer came instead of another. What was offered to that one is
-        still with the fields, which stay as they were sent."""
+        still kept, because the fields stay as they were sent."""
         self.ensure_one()
         return bool(
             self.sudo().search_count(
@@ -563,7 +574,7 @@ class SignOcaRequestSigner(models.Model):
         """A read only value is about the signer it was sent to, and part of what was
         sent. It has to be right for the new one as it is."""
         request = self.request_id.sudo()
-        for item in (request.signatory_data or {}).values():
+        for item in request._pan_asked_items().values():
             if (
                 item["role_id"] != self.role_id.id
                 or not item.get("pan_read_only")
@@ -614,7 +625,7 @@ class SignOcaRequestSigner(models.Model):
         old.write(
             {
                 "pan_replaced_on": fields.Datetime.now(),
-                "access_token": str(uuid.uuid4()),
+                "access_token": False,
                 "pan_person_token": False,
             }
         )

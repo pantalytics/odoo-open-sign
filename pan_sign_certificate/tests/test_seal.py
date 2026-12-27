@@ -153,6 +153,24 @@ class TestSeal(SealCase, HttpCase):
         ):
             self.assertNotSealed(self.signed(), "could not be made")
 
+    def test_a_key_of_another_certificate(self):
+        """The key was replaced: a seal that does not verify is none."""
+        self.assertFalse(self.company._pan_seal_problem())
+        other = self.new_certificate(certificate())
+        key = self.certificate.private_key_id
+        key.content = other.private_key_id.content
+        self.assertFalse(key.loading_error)
+        self.assertIn("not the one", self.company._pan_seal_problem())
+        self.assertNotSealed(self.signed(), "not the one of this certificate")
+        self.env["mail.message"].search([("subject", "like", "Not sealed")]).unlink()
+        with (
+            patch.object(
+                type(self.company), "_pan_seal_problem", lambda company: False
+            ),
+            mute_logger(f"{SEAL}.sign_oca_request"),
+        ):
+            self.assertNotSealed(self.signed(), "could not be made")
+
     def test_an_elliptic_curve(self):
         pair = certificate(key=ec.generate_private_key(ec.SECP384R1()))
         self.company.pan_seal_certificate_id = self.new_certificate(pair)

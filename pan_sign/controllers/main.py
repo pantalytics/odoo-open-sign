@@ -34,7 +34,7 @@ class PanSignPortal(CustomerPortal):
             .browse(int(document_id))
             .exists()
         )
-        if not signer:
+        if not signer or signer.pan_replaced_on:
             raise MissingError(request.env._("This document does not exist."))
         token = signer.access_token
         if not token or not access_token or not consteq(token, access_token):
@@ -81,7 +81,11 @@ class PanSignPortal(CustomerPortal):
     def pan_sign_open(self, signer_id, **kwargs):
         """From the inbox of a user to their own signing link."""
         signer = request.env["sign.oca.request.signer"].sudo().browse(signer_id)
-        if not signer.exists() or signer.partner_id != request.env.user.partner_id:
+        if (
+            not signer.exists()
+            or signer.pan_replaced_on
+            or signer.partner_id != request.env.user.partner_id
+        ):
             raise request.not_found()
         signer._portal_ensure_token()
         return request.redirect(signer.access_url)

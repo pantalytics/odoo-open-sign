@@ -1,7 +1,8 @@
 import base64
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.fields import Domain
 from odoo.tools.pdf import merge_pdf
 
 from . import pdf_pages
@@ -51,6 +52,52 @@ class PanSignDocument(models.Model):
     def _pan_content(self):
         self.ensure_one()
         return base64.b64decode(self.with_context(bin_size=False).file or b"")
+
+    @api.model
+    def _search(self, domain, *args, bypass_access=False, **kwargs):
+        if not self.env.su and not bypass_access and (early := self._pan_early()):
+            domain = Domain(domain) & Domain("request_id", "not in", early.ids)
+        return super()._search(domain, *args, bypass_access=bypass_access, **kwargs)
+
+    def _check_access(self, operation):
+        result = super()._check_access(operation)
+        if self.env.su:
+            return result
+        early = self._pan_early()
+        closed = self.filtered(lambda d: d.sudo().request_id in early)
+        if closed:
+            return (result[0] | closed if result else closed), lambda: AccessError(
+                self.env._("It is not your turn yet. You get a mail when it is.")
+            )
+        return result
+
+    @api.model
+    def _pan_early(self):
+        """The requests this user only has to sign, and cannot read yet: they wait for
+        their turn, as on the page to sign."""
+        user = self.env.user
+        requests = self.env["sign.oca.request"].sudo()
+        if user.has_group("sign_oca.sign_oca_group_manager"):
+            return requests
+        mine = self.env["sign.oca.request.signer"].sudo()
+        mine = mine.search(
+            [
+                ("partner_id", "=", user.partner_id.id),
+                ("signed_on", "=", False),
+                ("request_id.state", "!=", "1_draft"),
+            ]
+        )
+        return mine.request_id.filtered(
+            lambda r: (
+                r.user_id != user
+                and user.partner_id not in r.message_partner_ids
+                and not any(
+                    s._pan_may_read()
+                    for s in r.signer_ids
+                    if s.partner_id == user.partner_id
+                )
+            )
+        )
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -123,6 +170,12 @@ class PanSignDocuments(models.AbstractModel):
     _description = "PDF of one or more documents"
 
     pan_document_count = fields.Integer(compute="_compute_pan_document_count")
+    pan_joined_hash = fields.Char(
+        string="Joined documents SHA-256",
+        copy=False,
+        readonly=True,
+        help="Of the PDF at the moment its documents were joined.",
+    )
 
     def _compute_pan_document_count(self):
         for record in self:
@@ -150,7 +203,8 @@ class PanSignDocuments(models.AbstractModel):
                 (name, pdf, pdf_pages.page_count(pdf)) for name, pdf in files
             )
 
-    def _pan_place_documents(self, files):
+    def _pan_place_documents(self, files, joined_hash=None):
+        """``joined_hash``: of the PDF they were joined in, when that was not just now."""
         first = 1
         vals_list = []
         for sequence, (name, pdf, count) in enumerate(files, 1):
@@ -169,17 +223,28 @@ class PanSignDocuments(models.AbstractModel):
         self.env["pan.sign.document"].sudo().with_context(
             pan_documents_placed=True
         ).create(vals_list)
+        self.sudo().pan_joined_hash = joined_hash or pdf_pages.sha256(
+            self._pan_own_pdf()
+        )
         self.invalidate_recordset(["pan_document_ids", "pan_document_count"])
 
     def _pan_copy_documents(self, source):
         """The same PDF as the source, so the same documents on the same pages."""
         self.ensure_one()
-        if self._pan_documents():
+        if self._pan_documents() or not source._pan_documents():
             return
         self._pan_place_documents(
-            (d.name, d._pan_content(), d.last_page - d.first_page + 1)
-            for d in source._pan_documents()
+            (
+                (d.name, d._pan_content(), d.last_page - d.first_page + 1)
+                for d in source._pan_documents()
+            ),
+            # When its PDF is not what was joined any more, neither is this one.
+            source.sudo().pan_joined_hash or "-",
         )
+        for copied, document in zip(
+            self._pan_documents(), source._pan_documents(), strict=True
+        ):
+            copied.file_hash = document.file_hash
 
     def _pan_first_document(self):
         """What is here before a second one is added becomes the first."""
@@ -208,16 +273,41 @@ class PanSignDocuments(models.AbstractModel):
             places.append((first, first + count - 1))
             first += count
         if [(d.first_page, d.last_page) for d in documents] == places:
-            if pdf_pages.page_count(self._pan_own_pdf()) == first - 1:
+            if self._pan_joined_as_it_was():
                 return
         for document, (start, end) in zip(documents, places, strict=True):
             document.write({"first_page": start, "last_page": end})
-        self.sudo().write({"data": base64.b64encode(merge_pdf(contents.values()))})
+        joined = merge_pdf(contents.values())
+        self.sudo().write(
+            {
+                "data": base64.b64encode(joined),
+                "pan_joined_hash": pdf_pages.sha256(joined),
+            }
+        )
         self.sudo()._pan_move_fields(moved)
         self.invalidate_recordset(["pan_document_ids", "pan_document_count"])
 
     def _pan_own_pdf(self):
         return base64.b64decode(self.sudo().with_context(bin_size=False).data or b"")
+
+    def _pan_joined_as_it_was(self):
+        kept = self.sudo().pan_joined_hash
+        return pdf_pages.sha256(self._pan_own_pdf()) == kept
+
+    def _pan_check_documents(self):
+        """The audit trail has the hash of each document: that has to be of what is
+        signed. A draft can be changed behind the list, such as through its files."""
+        self.ensure_one()
+        documents = self._pan_documents()
+        if documents and not (
+            self._pan_joined_as_it_was()
+            and all(
+                pdf_pages.sha256(d._pan_content()) == d.file_hash for d in documents
+            )
+        ):
+            raise ValidationError(
+                self.env._("The documents changed. Remove one and add it again.")
+            )
 
     def _pan_check_joined(self, vals):
         """The joined PDF is not replaced under the list of what is in it."""
@@ -296,9 +386,22 @@ class SignOcaTemplate(models.Model):
         "pan.sign.document", "template_id", string="Documents"
     )
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.su and any(vals.get("pan_joined_hash") for vals in vals_list):
+            raise self._pan_joined_error()
+        return super().create(vals_list)
+
     def write(self, vals):
+        if not self.env.su and "pan_joined_hash" in vals:
+            raise self._pan_joined_error()
         self._pan_check_joined(vals)
         return super().write(vals)
+
+    def _pan_joined_error(self):
+        return AccessError(
+            self.env._("Add or remove a document in the list of documents instead.")
+        )
 
     def _pan_move_fields(self, moved):
         for item in self.item_ids:

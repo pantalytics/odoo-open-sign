@@ -229,3 +229,9 @@ msgstr ""
 #: code:addons/pan_sign_certificate/models/sign_oca_request.py:0
 msgid "Copy of pages %(pages)s, without the digital seal. The sealed document is %(document)s."
 msgstr ""
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/res_company.py:0
+msgid "The private key is not the one of this certificate."
+msgstr ""

@@ -446,7 +446,7 @@ msgid "File"
 msgstr "Bestand"
 
 #. module: pan_sign
-#: model:ir.model.fields.selection,name:pan_sign.selection__sign_oca_request_log__action__pan_saved
+#: model:ir.model.fields.selection,name:pan_sign.selection__sign_oca_request_log__action__pan_saved model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_values
 msgid "Filled in"
 msgstr "Ingevuld"
 
@@ -516,7 +516,7 @@ msgstr "Uitnodiging verstuurd"
 
 #. module: pan_sign
 #. odoo-python
-#: code:addons/pan_sign/models/sign_oca_request_signer.py:0 model_terms:ir.ui.view,arch_db:pan_sign.portal_closed
+#: code:addons/pan_sign/models/sign_oca_request_signer.py:0 model_terms:ir.ui.view,arch_db:pan_sign.portal_closed code:addons/pan_sign/models/pan_sign_document.py:0
 msgid "It is not your turn yet. You get a mail when it is."
 msgstr "Je bent nog niet aan de beurt. Je krijgt een e-mail als het zover is."
 
@@ -1175,6 +1175,7 @@ msgid "Signer to invite"
 msgstr "Uit te nodigen ondertekenaar"
 
 #. module: pan_sign
+#. odoo-javascript
 #: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__signer_ids model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__signer_ids code:addons/pan_sign/static/src/backend/signers_field.js:0
 msgid "Signers"
 msgstr "Ondertekenaars"
@@ -1327,6 +1328,7 @@ msgid "This PDF is damaged or has a password. Save it again without one."
 msgstr "Deze PDF is beschadigd of heeft een wachtwoord. Sla hem opnieuw op zonder wachtwoord."
 
 #. module: pan_sign
+#. odoo-python
 #: model_terms:ir.ui.view,arch_db:pan_sign.portal_closed model_terms:ir.ui.view,arch_db:pan_sign.portal_in_person code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "This document can no longer be signed."
 msgstr "Dit document kan niet meer getekend worden."
@@ -1841,12 +1843,6 @@ msgstr "De hashes horen bij de bestanden in Odoo: het document zoals verstuurd, 
 #: model:ir.model.fields,help:pan_sign.field_pan_sign_share__user_id
 msgid "The requests made on this link are from this user."
 msgstr "De verzoeken via deze link zijn van deze gebruiker."
-
-#. module: pan_sign
-#. odoo-python
-#: code:addons/pan_sign/models/sign_oca_request_done.py:0
-msgid "The signer typed a name and an email address on a public page. Nobody checked the name. A personal link was sent to that address. Whoever opens it can sign."
-msgstr "De ondertekenaar vulde op een openbare pagina een naam en een e-mailadres in. Niemand heeft de naam gecontroleerd. Naar dat adres is een persoonlijke link gestuurd. Wie die opent, kan tekenen."
 
 #. module: pan_sign
 #. odoo-python
@@ -2410,6 +2406,7 @@ msgid "Go along with the invitation. They are not part of what is signed."
 msgstr "Gaan mee met de uitnodiging. Ze horen niet bij wat er wordt getekend."
 
 #. module: pan_sign
+#. odoo-python
 #: model:ir.model.fields,field_description:pan_sign.field_pan_sign_many__cc_ids model:ir.model.fields,field_description:pan_sign.field_pan_sign_options__cc_ids model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__cc_ids model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_cc_ids model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_generate__cc_ids code:addons/pan_sign/models/sign_oca_request_done.py:0
 msgid "Copy to"
 msgstr "Kopie aan"
@@ -2650,6 +2647,7 @@ msgid "Not their turn yet"
 msgstr "Nog niet aan de beurt"
 
 #. module: pan_sign
+#. odoo-python
 #: model_terms:ir.ui.view,arch_db:pan_sign.pan_sign_many_form model_terms:ir.ui.view,arch_db:pan_sign.pan_sign_schedule_form model_terms:ir.ui.view,arch_db:pan_sign.pan_sign_send_form model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_request_form_view model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_template_generate_form_view code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "Schedule"
 msgstr "Plannen"
@@ -2660,6 +2658,7 @@ msgid "Replace"
 msgstr "Vervangen"
 
 #. module: pan_sign
+#. odoo-python
 #: model_terms:ir.ui.view,arch_db:pan_sign.pan_sign_replace_form code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "Replace Signer"
 msgstr "Ondertekenaar vervangen"
@@ -2735,6 +2734,7 @@ msgid "Refused or cancelled"
 msgstr "Geweigerd of geannuleerd"
 
 #. module: pan_sign
+#. odoo-python
 #: model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_template_form_view model_terms:ir.ui.view,arch_db:pan_sign.sign_oca_template_kanban_view code:addons/pan_sign/models/sign_oca_template.py:0
 msgid "Send to Many"
 msgstr "Naar velen versturen"
@@ -2790,196 +2790,290 @@ msgstr ""
 "        "
 
 #. module: pan_sign
+#. odoo-javascript
 #: code:addons/pan_sign/static/src/backend/send_menu.js:0 code:addons/pan_sign/static/src/backend/signers_field.xml:0
 msgid "Request Signature"
 msgstr "Handtekening vragen"
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/pan_sign_document.py:0
 msgid "Remove this document and add the other one instead."
 msgstr "Verwijder dit document en voeg het andere toe."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/pan_sign_document.py:0
 msgid "Keep at least one document."
 msgstr "Houd minstens één document over."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/pan_sign_document.py:0
 msgid "Add or remove a document in the list of documents instead."
 msgstr "Voeg een document toe of verwijder het in de lijst met documenten."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_template.py:0
 msgid "%s (copy)"
 msgstr "%s (kopie)"
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "The link has to start with https://."
 msgstr "De link moet beginnen met https://."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "This request is scheduled. Cancel the schedule first."
 msgstr "Dit verzoek is gepland. Annuleer eerst de planning."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "Pick a moment in the future."
 msgstr "Kies een moment in de toekomst."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "Signing in person cannot be scheduled."
 msgstr "Ter plekke tekenen kun je niet plannen."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "Valid until is before the day it is sent."
 msgstr "Geldig tot ligt voor de dag van versturen."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "Scheduled sending is switched off in this Odoo."
 msgstr "Gepland versturen staat uit in deze Odoo."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "Whoever sent it has no login."
 msgstr "De afzender heeft geen login meer."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "Something went wrong. Try to send it yourself."
 msgstr "Er ging iets mis. Probeer het zelf te versturen."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "Not sent: %s"
 msgstr "Niet verstuurd: %s"
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "%(document)s was not sent for signature. It is a draft again."
 msgstr "%(document)s is niet verstuurd om te tekenen. Het is weer een concept."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "Attach files, not links."
 msgstr "Voeg bestanden toe, geen links."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "These contacts cannot get a copy, they are archived or have no email address: %(names)s"
 msgstr "Deze contacten kunnen geen kopie krijgen, ze zijn gearchiveerd of hebben geen e-mailadres: %(names)s"
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "Terms and conditions"
 msgstr "Voorwaarden"
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "Only whoever sent this can let it be signed in person."
 msgstr "Alleen de afzender kan dit ter plekke laten tekenen."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "In person, on the device of %s"
 msgstr "Ter plekke, op het apparaat van %s"
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "You signed: %s"
 msgstr "Je hebt getekend: %s"
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "You signed %(document)s in person, on the device of %(user)s. You get the signed document once everyone has signed. If this was not you, answer this mail."
 msgstr "Je hebt %(document)s ter plekke getekend, op het apparaat van %(user)s. Je krijgt het getekende document zodra iedereen heeft getekend. Was jij dit niet? Beantwoord dan deze mail."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "Only whoever sent this can replace a signer."
 msgstr "Alleen de afzender kan een ondertekenaar vervangen."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "The signers of this request are fixed."
 msgstr "De ondertekenaars van dit verzoek staan vast."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "This signer can no longer be replaced."
 msgstr "Deze ondertekenaar kan niet meer worden vervangen."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "%(name)s is read only and filled in for the first signer. Cancel this request and send a new one."
 msgstr "%(name)s is alleen-lezen en ingevuld voor de eerste ondertekenaar. Annuleer dit verzoek en verstuur een nieuw."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "%s is archived or has no email address."
 msgstr "%s is gearchiveerd of heeft geen e-mailadres."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "This is the same signer at the same address."
 msgstr "Dit is dezelfde ondertekenaar op hetzelfde adres."
 
 #. module: pan_sign
-#: code:addons/pan_sign/models/sign_oca_request.py:0
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request.py:0 code:addons/pan_sign/models/pan_sign_document.py:0
 msgid "The documents changed. Remove one and add it again."
 msgstr "De documenten zijn gewijzigd. Verwijder er een en voeg het opnieuw toe."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request.py:0
 msgid "%(document)s is signed in person by %(signers)s."
 msgstr "%(document)s wordt ter plekke getekend door %(signers)s."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_done.py:0
 msgid "Document %s"
 msgstr "Document %s"
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_done.py:0
 msgid "%(name)s, pages %(pages)s, SHA-256 %(hash)s"
 msgstr "%(name)s, pagina's %(pages)s, SHA-256 %(hash)s"
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_done.py:0
 msgid "In person, on the device of %(user)s, who handed it over. Not with a link sent by mail."
 msgstr "Ter plekke, op het apparaat van %(user)s, die het overhandigde. Niet met een link per mail."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_done.py:0
 msgid "Logged in to Odoo as %(login)s."
 msgstr "Ingelogd in Odoo als %(login)s."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/wizards/pan_sign_many.py:0
 msgid "Pick at least one contact."
 msgstr "Kies minstens één contact."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/wizards/pan_sign_many.py:0
 msgid "At most %(max)s contacts at once."
 msgstr "Hoogstens %(max)s contacten tegelijk."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/wizards/pan_sign_many.py:0
 msgid "Signing in person is for one request at a time."
 msgstr "Ter plekke tekenen kan met één verzoek tegelijk."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/wizards/pan_sign_many.py:0 code:addons/pan_sign/wizards/pan_sign_send.py:0
 msgid "Pick a contact for every signer."
 msgstr "Kies een contact voor elke ondertekenaar."
 
 #. module: pan_sign
+#. odoo-python
 #: code:addons/pan_sign/wizards/pan_sign_send.py:0
 msgid "Pick the template to send."
 msgstr "Kies het sjabloon om te versturen."
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_documents__pan_joined_hash model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_joined_hash model:ir.model.fields,field_description:pan_sign.field_sign_oca_template__pan_joined_hash
+msgid "Joined documents SHA-256"
+msgstr "SHA-256 van de samengevoegde documenten"
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_pan_sign_documents__pan_joined_hash model:ir.model.fields,help:pan_sign.field_sign_oca_request__pan_joined_hash model:ir.model.fields,help:pan_sign.field_sign_oca_template__pan_joined_hash
+msgid "Of the PDF at the moment its documents were joined."
+msgstr "Van de PDF op het moment dat de documenten werden samengevoegd."
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_scheduled_by
+msgid "Scheduled by"
+msgstr "Gepland door"
+
+#. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__pan_mailed
+msgid "Mailed"
+msgstr "Gemaild"
+
+#. module: pan_sign
+#: model:ir.model.fields,help:pan_sign.field_sign_oca_request_signer__pan_mailed
+msgid "An earlier mail than the last one went out."
+msgstr "Een eerdere mail dan de laatste is verstuurd."
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/ir_attachment.py:0
+msgid "A signature is for its owner only."
+msgstr "Een handtekening is alleen voor de eigenaar."
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/pan_sign_share.py:0
+msgid "You can only stop a link of somebody else."
+msgstr "Een link van iemand anders kun je alleen stoppen."
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "The signer typed a name and an email address on a public page. Nobody checked the name."
+msgstr "De ondertekenaar vulde op een openbare pagina een naam en een e-mailadres in. Niemand heeft de naam gecontroleerd."
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "A personal link was sent to that address. Whoever opens it can sign."
+msgstr "Naar dat adres is een persoonlijke link gestuurd. Wie die opent, kan tekenen."
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_done.py:0
+msgid "A personal link. Odoo does not know of a mail with it that went out. Whoever has the link can sign."
+msgstr "Een persoonlijke link. Odoo weet niet van een mail hiermee die is verstuurd. Wie de link heeft, kan tekenen."
