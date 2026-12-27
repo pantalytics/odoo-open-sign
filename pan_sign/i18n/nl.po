@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 08:16+0000\n"
+"POT-Creation-Date: 2026-12-27 09:02+0000\n"
 "Language: nl\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -730,7 +730,7 @@ msgid "Discard"
 msgstr "Negeren"
 
 #. module: pan_sign
-#: model:ir.model.fields,field_description:pan_sign.field_ir_attachment__display_name model:ir.model.fields,field_description:pan_sign.field_ir_http__display_name model:ir.model.fields,field_description:pan_sign.field_ir_rule__display_name model:ir.model.fields,field_description:pan_sign.field_ir_ui_menu__display_name model:ir.model.fields,field_description:pan_sign.field_mail_message__display_name model:ir.model.fields,field_description:pan_sign.field_mail_thread__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_auth__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_document__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_documents__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_fields__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_many__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_many_signer__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_mixin__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_options__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_replace__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_schedule__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_send_signer__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_share__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_tag__display_name model:ir.model.fields,field_description:pan_sign.field_res_company__display_name model:ir.model.fields,field_description:pan_sign.field_res_config_settings__display_name model:ir.model.fields,field_description:pan_sign.field_res_users__display_name model:ir.model.fields,field_description:pan_sign.field_sign_oca_field__display_name model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__display_name model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_log__display_name model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__display_name model:ir.model.fields,field_description:pan_sign.field_sign_oca_role__display_name model:ir.model.fields,field_description:pan_sign.field_sign_oca_template__display_name model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_generate__display_name model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_generate_signer__display_name model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_item__display_name
+#: model:ir.model.fields,field_description:pan_sign.field_ir_attachment__display_name model:ir.model.fields,field_description:pan_sign.field_ir_http__display_name model:ir.model.fields,field_description:pan_sign.field_ir_rule__display_name model:ir.model.fields,field_description:pan_sign.field_ir_ui_menu__display_name model:ir.model.fields,field_description:pan_sign.field_mail_message__display_name model:ir.model.fields,field_description:pan_sign.field_mail_thread__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_auth__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_closed__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_document__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_documents__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_fields__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_many__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_many_signer__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_mixin__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_options__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_replace__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_schedule__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_send_signer__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_share__display_name model:ir.model.fields,field_description:pan_sign.field_pan_sign_tag__display_name model:ir.model.fields,field_description:pan_sign.field_res_company__display_name model:ir.model.fields,field_description:pan_sign.field_res_config_settings__display_name model:ir.model.fields,field_description:pan_sign.field_res_users__display_name model:ir.model.fields,field_description:pan_sign.field_sign_oca_field__display_name model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__display_name model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_log__display_name model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__display_name model:ir.model.fields,field_description:pan_sign.field_sign_oca_role__display_name model:ir.model.fields,field_description:pan_sign.field_sign_oca_template__display_name model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_generate__display_name model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_generate_signer__display_name model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_item__display_name
 msgid "Display Name"
 msgstr "Schermnaam"
 
@@ -893,6 +893,11 @@ msgid "Fields on a document"
 msgstr "Velden op een document"
 
 #. module: pan_sign
+#: model:ir.model,name:pan_sign.model_pan_sign_closed
+msgid "Fields without defaults of a user"
+msgstr "Velden zonder standaardwaarden van een gebruiker"
+
+#. module: pan_sign
 #: model:ir.model.fields,field_description:pan_sign.field_pan_sign_document__file model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__upload
 msgid "File"
 msgstr "Bestand"
@@ -1021,7 +1026,7 @@ msgid "I place the fields myself, then send"
 msgstr "Ik plaats de velden zelf en verstuur daarna"
 
 #. module: pan_sign
-#: model:ir.model.fields,field_description:pan_sign.field_ir_attachment__id model:ir.model.fields,field_description:pan_sign.field_ir_http__id model:ir.model.fields,field_description:pan_sign.field_ir_rule__id model:ir.model.fields,field_description:pan_sign.field_ir_ui_menu__id model:ir.model.fields,field_description:pan_sign.field_mail_message__id model:ir.model.fields,field_description:pan_sign.field_mail_thread__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_auth__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_document__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_documents__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_fields__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_many__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_many_signer__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_mixin__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_options__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_replace__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_schedule__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_send_signer__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_share__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_tag__id model:ir.model.fields,field_description:pan_sign.field_res_company__id model:ir.model.fields,field_description:pan_sign.field_res_config_settings__id model:ir.model.fields,field_description:pan_sign.field_res_users__id model:ir.model.fields,field_description:pan_sign.field_sign_oca_field__id model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__id model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_log__id model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__id model:ir.model.fields,field_description:pan_sign.field_sign_oca_role__id model:ir.model.fields,field_description:pan_sign.field_sign_oca_template__id model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_generate__id model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_generate_signer__id model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_item__id
+#: model:ir.model.fields,field_description:pan_sign.field_ir_attachment__id model:ir.model.fields,field_description:pan_sign.field_ir_http__id model:ir.model.fields,field_description:pan_sign.field_ir_rule__id model:ir.model.fields,field_description:pan_sign.field_ir_ui_menu__id model:ir.model.fields,field_description:pan_sign.field_mail_message__id model:ir.model.fields,field_description:pan_sign.field_mail_thread__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_auth__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_closed__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_document__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_documents__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_fields__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_many__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_many_signer__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_mixin__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_options__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_replace__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_schedule__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_send_signer__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_share__id model:ir.model.fields,field_description:pan_sign.field_pan_sign_tag__id model:ir.model.fields,field_description:pan_sign.field_res_company__id model:ir.model.fields,field_description:pan_sign.field_res_config_settings__id model:ir.model.fields,field_description:pan_sign.field_res_users__id model:ir.model.fields,field_description:pan_sign.field_sign_oca_field__id model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__id model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_log__id model:ir.model.fields,field_description:pan_sign.field_sign_oca_request_signer__id model:ir.model.fields,field_description:pan_sign.field_sign_oca_role__id model:ir.model.fields,field_description:pan_sign.field_sign_oca_template__id model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_generate__id model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_generate_signer__id model:ir.model.fields,field_description:pan_sign.field_sign_oca_template_item__id
 msgid "ID"
 msgstr "ID"
 
@@ -2336,6 +2341,11 @@ msgid "Signers may be replaced"
 msgstr "Ondertekenaars mogen worden vervangen"
 
 #. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_all_signer_ids
+msgid "Signers so far"
+msgstr "Ondertekenaars tot nu toe"
+
+#. module: pan_sign
 #. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "Signing in person cannot be scheduled."
@@ -2788,6 +2798,12 @@ msgstr ""
 "Dit verzoek is gemaakt in de vorige Sign-app.\n"
 "                    <span invisible=\"state != '2_signed'\">Het ondertekende document en het certificaat zitten ongewijzigd in de bijlagen.</span>\n"
 "                    <span invisible=\"state != '1_draft'\">Het wachtte nog op handtekeningen. Er is niets opnieuw verstuurd: klik op Verzenden om erom te vragen.</span>"
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_signer.py:0
+msgid "This request was not sent yet."
+msgstr "Dit verzoek is nog niet verstuurd."
 
 #. module: pan_sign
 #. odoo-python

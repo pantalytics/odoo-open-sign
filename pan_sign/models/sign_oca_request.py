@@ -53,6 +53,7 @@ CONTENT_FIELDS = {
     "data",
     "filename",
     "name",
+    "pan_all_signer_ids",
     "pan_attachment_ids",
     "pan_cc_ids",
     "pan_document_ids",
@@ -100,7 +101,8 @@ class RecordReference(fields.Reference):
 
 
 class SignOcaRequest(models.Model):
-    _inherit = "sign.oca.request"
+    _name = "sign.oca.request"
+    _inherit = ["sign.oca.request", "pan.sign.closed"]
 
     record_ref = RecordReference()
 
@@ -303,6 +305,9 @@ class SignOcaRequest(models.Model):
     def _pan_status_fields(self):
         """Bridge modules add theirs."""
         return STATUS_FIELDS
+
+    def _pan_closed_fields(self):
+        return self._pan_status_fields()
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -635,7 +640,14 @@ class SignOcaRequest(models.Model):
             if mailed and email_normalize_all(address) != email_normalize_all(
                 own.pan_email
             ):
-                own.access_token = str(uuid.uuid4())
+                # What is known of the mails is about the link that stops here.
+                own.write(
+                    {
+                        "access_token": str(uuid.uuid4()),
+                        "pan_mailed": False,
+                        "pan_last_mail_id": False,
+                    }
+                )
             own.pan_email = address
             signer._set_action_log(action, pan_note=address)
         files = self.sudo().pan_attachment_ids if template_xmlid == INVITE else None

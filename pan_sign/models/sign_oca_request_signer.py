@@ -60,7 +60,8 @@ KEPT = {"signature": "pan_sign_signature", "pan_initial": "pan_sign_initials"}
 
 
 class SignOcaRequestSigner(models.Model):
-    _inherit = "sign.oca.request.signer"
+    _name = "sign.oca.request.signer"
+    _inherit = ["sign.oca.request.signer", "pan.sign.closed"]
     # As they are asked, which is also the order in which they can be dragged.
     _order = "pan_sequence, id"
 
@@ -144,6 +145,10 @@ class SignOcaRequestSigner(models.Model):
     def _pan_evidence_fields(self):
         """Bridge modules add theirs."""
         return EVIDENCE_FIELDS
+
+    def _pan_closed_fields(self):
+        # Without its sequence a signature gets no hash.
+        return self._pan_evidence_fields() | {"pan_last_mail_id", "sequence_id"}
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -240,8 +245,32 @@ class SignOcaRequestSigner(models.Model):
         self.ensure_one()
         return bool(self.signed_on) or self in self.request_id._pan_unsigned()
 
+    def _pan_check_open(self):
+        """Why this signer cannot sign now, in words for them."""
+        self.ensure_one()
+        if self.signed_on:
+            return
+        _ = self.env._
+        request = self.request_id
+        if request._pan_is_expired():
+            raise UserError(
+                _(
+                    "This request could be signed until %s.",
+                    format_date(self.env, request.pan_valid_until),
+                )
+            )
+        if request.state == "1_draft":
+            raise UserError(_("This request was not sent yet."))
+        if request.state != "0_sent":
+            raise UserError(_("This request is closed."))
+        if not self._pan_is_turn():
+            raise UserError(_("It is not your turn yet. You get a mail when it is."))
+        if stopped := request._pan_stopped():
+            raise UserError(stopped)
+
     def sign(self):
         signer = self._pan_as_signer()
+        signer._pan_check_open()
         signer._portal_ensure_token()
         return super(SignOcaRequestSigner, signer).sign()
 
@@ -331,19 +360,10 @@ class SignOcaRequestSigner(models.Model):
     def action_sign(self, items, access_token=False, latitude=False, longitude=False):
         signer = self._pan_as_signer()
         request = signer.request_id
-        if request._pan_is_expired():
-            raise UserError(
-                self.env._(
-                    "This request could be signed until %s.",
-                    format_date(self.env, request.pan_valid_until),
-                )
-            )
-        if request.state == "0_sent" and not signer._pan_is_turn():
-            raise UserError(
-                self.env._("It is not your turn yet. You get a mail when it is.")
-            )
-        if stopped := request._pan_stopped():
-            raise UserError(stopped)
+        signer._pan_check_open()
+        if not signer.sequence_id:
+            # Without one there is no hash. A draft can lose it.
+            signer.sequence_id = signer._get_sequence()
         if not signer.pan_email:
             signer.pan_email = signer.partner_id.email
         signer = signer.with_context(

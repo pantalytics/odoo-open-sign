@@ -81,6 +81,14 @@ class SignOcaRequest(models.Model):
     pan_batch = fields.Char(
         string="Sent together", copy=False, readonly=True, index="btree_not_null"
     )
+    # With those who were: following a request gives them no more than signing does.
+    pan_all_signer_ids = fields.One2many(
+        "sign.oca.request.signer",
+        "request_id",
+        string="Signers so far",
+        copy=False,
+        readonly=True,
+    )
     pan_is_sender = fields.Boolean(compute="_compute_pan_is_sender")
 
     @api.depends_context("uid")
@@ -632,8 +640,9 @@ class SignOcaRequestSigner(models.Model):
                 "pan_person_token": False,
             }
         )
+        old._pan_let_go()
         self.env.flush_all()
-        request.invalidate_recordset(["signer_ids"])
+        request.invalidate_recordset(["signer_ids", "pan_all_signer_ids"])
         new = new.sudo(False)
         new.sudo()._portal_ensure_token()
         new._set_action_log(
@@ -645,6 +654,26 @@ class SignOcaRequestSigner(models.Model):
             request._pan_invite(new, INVITE, "pan_sent")
             request.sudo().pan_last_sent = fields.Datetime.now()
         return new
+
+    def _pan_let_go(self):
+        """Who was replaced follows the request no longer, and has nothing to sign in
+        their inbox."""
+        self.ensure_one()
+        request, partner = self.request_id, self.partner_id
+        if (
+            partner != request.user_id.partner_id
+            and partner
+            not in request.signer_ids.filtered(lambda s: s != self).partner_id
+        ):
+            request.message_unsubscribe(partner.ids)
+        asked = self.env["mail.message"].search(
+            [
+                ("notification_ids.res_partner_id", "=", partner.id),
+                ("body", "like", f'/pan_sign/open/{self.id}"'),
+            ]
+        )
+        for user in partner.user_ids:
+            asked.with_user(user).set_message_done()
 
     def action_pan_replace(self):
         self._pan_check_replaceable()

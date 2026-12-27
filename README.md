@@ -86,7 +86,7 @@ For Odoo 19 Community and Enterprise. Built on the OCA's
 |---|---|---|
 | The signer, by the link in the mail | That document, while it can be signed and once it is signed | Signs or refuses, once |
 | An internal user without Sign rights | Requests they have to sign | Nothing |
-| Sign user | Requests they sent, follow or have to sign | Requests they sent |
+| Sign user | Requests they sent, follow or have to sign. Who signs sees no more by following | Requests they sent |
 | Sign user, all documents | Every request of their companies | Every request of their companies |
 | Sign administrator | The same | The same, and roles, fields and tags |
 

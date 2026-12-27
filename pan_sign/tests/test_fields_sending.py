@@ -44,7 +44,7 @@ class TestFieldsSending(SendFieldsCase, TransactionCase):
     def leave(self, request, meanwhile=None):
         moment = fields.Datetime.now() + timedelta(days=1)
         request._pan_schedule(moment)
-        self.assertFalse(request.pan_fields_hash)
+        self.assertFalse(request.sudo().pan_fields_hash)
         if meanwhile:
             meanwhile()
         with freeze_time(moment + timedelta(minutes=1)):
@@ -57,7 +57,7 @@ class TestFieldsSending(SendFieldsCase, TransactionCase):
         self.leave(request, lambda: self.signer_a.write({"city": "Gent"}))
         self.assertEqual(request.state, "0_sent")
         self.assertEqual(self.item(request, "Linked city")["pan_value"], "Gent")
-        self.assertEqual(request.pan_fields_hash, request._pan_fields_digest())
+        self.assertEqual(request.sudo().pan_fields_hash, request._pan_fields_digest())
         self.assertFalse(request.pan_altered)
         self.sign_all(request.signer_ids)
         self.assertEqual(request.state, "2_signed")
@@ -75,7 +75,7 @@ class TestFieldsSending(SendFieldsCase, TransactionCase):
 
         self.leave(request, closed)
         self.assertEqual(request.state, "1_draft")
-        self.assertFalse(request.pan_fields_hash)
+        self.assertFalse(request.sudo().pan_fields_hash)
         log = self.logs(request).filtered(lambda line: line.action == "pan_not_sent")
         self.assertIn("You may not read", log.pan_note)
         self.assertNotIn("Utrecht", str(request._pan_asked_items()))
@@ -93,7 +93,7 @@ class TestFieldsSending(SendFieldsCase, TransactionCase):
         self.assertEqual({i["page"] for i in request.signatory_data.values()}, {3})
         request.action_send()
         self.assertEqual({i["page"] for i in request.signatory_data.values()}, {3})
-        self.assertEqual(request.pan_fields_hash, request._pan_fields_digest())
+        self.assertEqual(request.sudo().pan_fields_hash, request._pan_fields_digest())
         self.assertFalse(request.pan_altered)
         self.sign_all(request.signer_ids)
         self.assertEqual(request.state, "2_signed")
@@ -179,6 +179,28 @@ class TestFieldsSending(SendFieldsCase, TransactionCase):
         self.assertNotIn("Utrecht", notes[self.bob])
 
     # -- somebody else -----------------------------------------------------
+
+    def test_the_hash_of_the_fields_is_for_nobody(self):
+        """With it, a signer could try what was offered to another until it fits."""
+        request = self.draft()
+        self.linked(request, "email", read_only=False)
+        request.action_send()
+        self.assertTrue(request.sudo().pan_fields_hash)
+        boss = new_test_user(self.env, "hash_boss", "sign_oca.sign_oca_group_manager")
+        for user in (request.user_id, boss):
+            theirs = request.with_user(user)
+            with self.assertRaises(AccessError):
+                theirs.read(["pan_fields_hash"])
+            with self.assertRaises(AccessError):
+                theirs.search([("pan_fields_hash", "like", "a%")])
+            self.assertFalse(theirs.pan_altered)
+            self.assertNotIn("pan_fields_hash", theirs.fields_get())
+        data = dict(request.signatory_data)
+        key = next(iter(data))
+        data[key] = dict(data[key], page=2)
+        request.sudo().signatory_data = data
+        request.invalidate_recordset()
+        self.assertEqual(request.with_user(boss).pan_altered, "Fields")
 
     def test_another_signer_leaves_the_fields_alone(self):
         self.signer_a.city = "Utrecht"

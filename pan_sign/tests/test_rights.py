@@ -276,8 +276,8 @@ class TestRights(RightsCase, TransactionCase):
         values = {"name": "Forged", "data": base64.b64encode(self.pdf)}
         with self.assertRaises(AccessError):
             Request.create(dict(values, state="2_signed"))
-        with self.assertRaises(AccessError):
-            Request.with_context(default_state="2_signed").create(values)
+        forged = Request.with_context(default_state="2_signed").create(values)
+        self.assertEqual(forged.state, "1_draft")
         signed = {
             "partner_id": self.sam.partner_id.id,
             "role_id": self.signer.role_id.id,

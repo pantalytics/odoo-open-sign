@@ -6,6 +6,10 @@ from odoo.fields import Domain
 from odoo.tools.pdf import merge_pdf
 
 from . import pdf_pages
+from .own_context import Own, own
+
+# Which pages it is, and its hash: ours to say.
+PLACE_FIELDS = {"file_hash", "first_page", "last_page"}
 
 
 class PanSignDocument(models.Model):
@@ -17,6 +21,7 @@ class PanSignDocument(models.Model):
     """
 
     _name = "pan.sign.document"
+    _inherit = "pan.sign.closed"
     _description = "Document of a signature request"
     _order = "sequence, id"
 
@@ -40,6 +45,9 @@ class PanSignDocument(models.Model):
         for document in self:
             first, last = document.first_page, document.last_page
             document.pages = f"{first}-{last}" if last > first else str(first or "")
+
+    def _pan_closed_fields(self):
+        return PLACE_FIELDS
 
     def _pan_parent(self):
         self.ensure_one()
@@ -90,7 +98,6 @@ class PanSignDocument(models.Model):
         return mine.request_id.filtered(
             lambda r: (
                 r.user_id != user
-                and user.partner_id not in r.message_partner_ids
                 and not any(
                     s._pan_may_read()
                     for s in r.signer_ids
@@ -102,16 +109,22 @@ class PanSignDocument(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         """Joined to what is there. Which pages it gets, and its hash, are ours to say."""
-        if self.env.su and self.env.context.get("pan_documents_placed"):
+        if own(self.env, "pan_documents_placed"):
             return super().create(vals_list)
+        parents = ("request_id", "template_id")
         for vals in vals_list:
-            for name in ("file_hash", "first_page", "last_page"):
+            for name in PLACE_FIELDS:
                 vals.pop(name, None)
+            if not any(vals.get(name) for name in parents):
+                # Known before it is made: what is there becomes the first document.
+                vals.update(self.default_get(parents))
+            for name in parents:
+                vals.setdefault(name, False)
             pdf = base64.b64decode(vals.get("file") or b"")
             pdf_pages.checked_page_count(self.env, pdf)
             vals["file_hash"] = pdf_pages.sha256(pdf)
             vals["name"] = without_extension(vals.get("name")) or self.env._("Document")
-        for name in ("request_id", "template_id"):
+        for name in parents:
             ids = {vals[name] for vals in vals_list if vals.get(name)}
             for parent in self.env[self._fields[name].comodel_name].browse(ids):
                 parent.check_access("write")
@@ -122,8 +135,8 @@ class PanSignDocument(models.Model):
         return documents
 
     def write(self, vals):
-        fixed = {"file", "file_hash", "first_page", "last_page"}
-        if not self.env.su and (fixed | {"request_id", "template_id"}) & vals.keys():
+        fixed = PLACE_FIELDS | {"file", "request_id", "template_id"}
+        if not self.env.su and fixed & vals.keys():
             raise UserError(
                 self.env._("Remove this document and add the other one instead.")
             )
@@ -144,6 +157,15 @@ class PanSignDocument(models.Model):
                 raise UserError(self.env._("Keep at least one document."))
             parent.with_env(self.env)._pan_join_documents()
         return result
+
+    def _pan_places(self, contents):
+        """The first and the last page of each in the PDF they are joined in."""
+        places, first = [], 1
+        for document in self:
+            count = pdf_pages.page_count(contents[document])
+            places.append((first, first + count - 1))
+            first += count
+        return places
 
     def _pan_join_parents(self):
         for parent in [*self.request_id, *self.template_id]:
@@ -207,9 +229,11 @@ class PanSignDocuments(models.AbstractModel):
         """``joined_hash``: of the PDF they were joined in, when that was not just now."""
         first = 1
         vals_list = []
+        nowhere = {"request_id": False, "template_id": False}
         for sequence, (name, pdf, count) in enumerate(files, 1):
             vals_list.append(
                 {
+                    **nowhere,
                     self._pan_document_parent: self.id,
                     "sequence": sequence,
                     "name": without_extension(name) or self.env._("Document"),
@@ -221,7 +245,7 @@ class PanSignDocuments(models.AbstractModel):
             )
             first += count
         self.env["pan.sign.document"].sudo().with_context(
-            pan_documents_placed=True
+            pan_documents_placed=Own(True)
         ).create(vals_list)
         self.sudo().pan_joined_hash = joined_hash or pdf_pages.sha256(
             self._pan_own_pdf()
@@ -260,18 +284,11 @@ class PanSignDocuments(models.AbstractModel):
         self.ensure_one()
         documents = self._pan_documents()
         contents = {d: d._pan_content() for d in documents}
+        places = documents._pan_places(contents)
         moved = {}
-        first = 1
-        places = []
-        for document in documents:
-            was = document.first_page
-            if was:
-                count = document.last_page - was + 1
-                moved.update({was + n: first + n for n in range(count)})
-            else:
-                count = pdf_pages.page_count(contents[document])
-            places.append((first, first + count - 1))
-            first += count
+        for document, (start, end) in zip(documents, places, strict=True):
+            if was := document.first_page:
+                moved.update({was + n: start + n for n in range(end - start + 1)})
         if [(d.first_page, d.last_page) for d in documents] == places:
             if self._pan_joined_as_it_was():
                 return
@@ -295,15 +312,17 @@ class PanSignDocuments(models.AbstractModel):
         return pdf_pages.sha256(self._pan_own_pdf()) == kept
 
     def _pan_check_documents(self):
-        """The audit trail has the hash of each document: that has to be of what is
-        signed. A draft can be changed behind the list, such as through its files."""
+        """The audit trail has the hash and the pages of each document: those have to be
+        of what is signed. A draft can be changed behind the list, such as through its
+        files."""
         self.ensure_one()
         documents = self._pan_documents()
+        contents = {d: d._pan_content() for d in documents}
         if documents and not (
             self._pan_joined_as_it_was()
-            and all(
-                pdf_pages.sha256(d._pan_content()) == d.file_hash for d in documents
-            )
+            and all(pdf_pages.sha256(contents[d]) == d.file_hash for d in documents)
+            and [(d.first_page, d.last_page) for d in documents]
+            == documents._pan_places(contents)
         ):
             raise ValidationError(
                 self.env._("The documents changed. Remove one and add it again.")
@@ -379,12 +398,15 @@ class SignOcaRequest(models.Model):
 
 class SignOcaTemplate(models.Model):
     _name = "sign.oca.template"
-    _inherit = ["sign.oca.template", "pan.sign.documents"]
+    _inherit = ["sign.oca.template", "pan.sign.documents", "pan.sign.closed"]
     _pan_document_parent = "template_id"
 
     pan_document_ids = fields.One2many(
         "pan.sign.document", "template_id", string="Documents"
     )
+
+    def _pan_closed_fields(self):
+        return {"pan_joined_hash"}
 
     @api.model_create_multi
     def create(self, vals_list):

@@ -29,10 +29,12 @@ class SignOcaRequest(models.Model):
     _name = "sign.oca.request"
     _inherit = ["sign.oca.request", "pan.sign.fields"]
 
+    # Whoever has this can try values until one fits.
     pan_fields_hash = fields.Char(
         string="Fields SHA-256",
         copy=False,
         readonly=True,
+        groups=NO_ACCESS,
         help="Of the fields as they were sent: their place, options and read only values.",
     )
 

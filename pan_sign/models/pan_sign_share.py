@@ -31,6 +31,7 @@ class PanSignShare(models.Model):
     the address that was typed, so a signature proves what it proves everywhere else."""
 
     _name = "pan.sign.share"
+    _inherit = "pan.sign.closed"
     _description = "Public link of a sign template"
     _order = "id desc"
 
@@ -135,6 +136,9 @@ class PanSignShare(models.Model):
             share.display_name = share.sudo().template_id.name or share.env._("Link")
 
     # -- what a user may change ------------------------------------------
+
+    def _pan_closed_fields(self):
+        return self._fields.keys() - OPEN_FIELDS - {"template_id"}
 
     @api.model_create_multi
     def create(self, vals_list):

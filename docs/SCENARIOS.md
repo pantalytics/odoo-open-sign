@@ -149,6 +149,9 @@ script here, `✗` was not run, with the reason.
 | D15 | A scan without text, a page of A0, a page without content, the same page twice, 120 pages of links to each other, a comment, a form value that was never drawn | Signs, and all of it is still there | by hand |
 | D16 | A PDF whose first page is cut off halfway in its compressed text, signed at the bottom of the last page | The sender is told | ✗ the page of the signer stays without fields |
 | D17 | One of several documents, or the PDF they are joined in, replaced through its attachment before sending, in a request or a template | Refused; replaced in the database, it cannot be sent | unit |
+| D18 | A user or an administrator saves a default for a field of the evidence, the status or the log, or sends one along, and then replaces a signer, sends or signs | The signature, the status and the log have what happened, not the default | unit |
+| D19 | The pages of one of several documents are not those of the PDF they are joined in | It cannot be sent; removing it and adding it again helps | unit |
+| D20 | A sender takes the numbering of signatures off a signer in a draft | The signature has its hash all the same | unit |
 
 ## Templates
 
@@ -175,6 +178,7 @@ script here, `✗` was not run, with the reason.
 | F10 | Colleague who signs too | Reads the fields and the log over RPC | Not what was offered or filled in for another signer | unit |
 | F11 | Administrator of the settings | Reads or replaces a stored signature through its file | Refused | unit |
 | F12 | Signer | On a phone: taps beside a small box, two options close together, a double tap | The nearest box is set, a choice stays, what is typed can be read | browser |
+| F13 | Colleague who signs too | Reads the hash of the fields, to try what was offered to another until it fits | Refused; Altered still shows to the sender | unit |
 
 ## More ways to send
 
@@ -196,6 +200,10 @@ script here, `✗` was not run, with the reason.
 | E14 | Anyone | Looks at a request from another time zone than the sender | Valid until is a day of the sender | unit |
 | E15 | Sender | Looks at the signers of a request, on a desk and on a phone | Name, status and buttons are in view; Draft, Sent, Signed in that order | browser |
 | E16 | Sender | Replaces a signer with something that is no address, or with another address for a contact that has one | Refused; the contact changes only with "Change Email of Contact" ticked | unit |
+| E17 | Colleague who signs too | Follows the request, before their turn or after they were replaced | Reads what a signer reads: no filled in values and no documents before their turn, nothing once replaced | unit |
+| E18 | Colleague who was replaced | Looks in the inbox | Nothing to sign there any more | unit |
+| E19 | Colleague who signs | Signs before their turn, too late, or on a cancelled request, on the page or in Odoo | Is told why, and that is all | unit, http |
+| E20 | Signer | Has a new address, and the mail with the new link fails | The audit trail does not say a mail arrived because the one before did | unit |
 
 ## Public link
 

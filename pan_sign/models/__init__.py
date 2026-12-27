@@ -1,4 +1,5 @@
 from . import (
+    closed_defaults,
     ir_attachment,
     ir_http,
     ir_rule,

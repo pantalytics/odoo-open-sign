@@ -278,8 +278,13 @@ class PanPortalSign(PortalSign):
             ) from error
         if not signer._pan_is_open():
             # Signed in another tab or with the answer lost on the way, cancelled,
-            # expired: the page of the link says which.
-            return {"type": "ir.actions.act_url", "url": signer._pan_url()}
+            # expired: the page of the link says which, and so does the answer.
+            answer = {"type": "ir.actions.act_url", "url": signer._pan_url()}
+            try:
+                signer._pan_check_open()
+            except UserError as error:
+                answer["pan_not_signed"] = str(error)
+            return answer
         # What the signer showed for the extra step. sign_oca does not know of it.
         request.update_context(pan_extra=kwargs.pop("extra", None))
         return super().get_sign_oca_sign_access(

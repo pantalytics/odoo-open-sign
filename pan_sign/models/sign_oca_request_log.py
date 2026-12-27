@@ -19,7 +19,8 @@ BY_SENDER = (*SENT, "pan_in_person", "pan_replaced")
 class SignOcaRequestLog(models.Model):
     """What happened to a request. Events are added by the module, never changed."""
 
-    _inherit = "sign.oca.request.log"
+    _name = "sign.oca.request.log"
+    _inherit = ["sign.oca.request.log", "pan.sign.closed"]
     _order = "date, id"
 
     action = fields.Selection(
@@ -68,6 +69,9 @@ class SignOcaRequestLog(models.Model):
         string="Hash",
         help="The hash the Sign app used before kept with this event.",
     )
+
+    def _pan_closed_fields(self):
+        return self._fields.keys()
 
     def _pan_check_append_only(self):
         if not self.env.su:

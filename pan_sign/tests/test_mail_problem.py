@@ -207,6 +207,26 @@ class TestIdentified(PanSignCase, TransactionCase):
             request.action_pan_remind()
         self.assertIn("sent to the signer's email", self.identified(request.signer_ids))
 
+    @mute_logger("odoo.addons.mail.models.mail_mail")
+    def test_a_new_link_that_was_not_mailed(self):
+        """That the link before it arrived says nothing about this one."""
+        with mail_server():
+            request = self.send(self.signer_a)
+            request.action_pan_remind()
+        signer = request.signer_ids
+        self.assertTrue(signer.pan_mailed)
+        token = signer.access_token
+        self.signer_a.email = "ann.new@example.com"
+        with no_mail_server():
+            request.action_pan_remind()
+        self.assertNotEqual(signer.access_token, token)
+        self.assertFalse(signer.pan_mailed)
+        self.assertNotIn("sent to", self.identified(signer))
+        self.assertTrue(request.pan_mail_problem)
+        with mail_server():
+            request.action_pan_send_again()
+        self.assertIn("sent to the signer's email", self.identified(signer))
+
     def test_a_colleague_who_reads_in_odoo(self):
         """Nothing was mailed: whoever used their link had it from their inbox."""
         colleague = new_test_user(

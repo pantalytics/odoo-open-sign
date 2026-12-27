@@ -1,4 +1,5 @@
 from . import (
+    test_closed_defaults,
     test_documents,
     test_dutch,
     test_evidence,

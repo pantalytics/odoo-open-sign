@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261223\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 08:24+0000\n"
-"PO-Revision-Date: 2026-12-27 08:24+0000\n"
+"POT-Creation-Date: 2026-12-27 09:02+0000\n"
+"PO-Revision-Date: 2026-12-27 09:02+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -768,6 +768,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:pan_sign.field_mail_message__display_name
 #: model:ir.model.fields,field_description:pan_sign.field_mail_thread__display_name
 #: model:ir.model.fields,field_description:pan_sign.field_pan_sign_auth__display_name
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_closed__display_name
 #: model:ir.model.fields,field_description:pan_sign.field_pan_sign_document__display_name
 #: model:ir.model.fields,field_description:pan_sign.field_pan_sign_documents__display_name
 #: model:ir.model.fields,field_description:pan_sign.field_pan_sign_fields__display_name
@@ -982,6 +983,11 @@ msgid "Fields on a document"
 msgstr ""
 
 #. module: pan_sign
+#: model:ir.model,name:pan_sign.model_pan_sign_closed
+msgid "Fields without defaults of a user"
+msgstr ""
+
+#. module: pan_sign
 #: model:ir.model.fields,field_description:pan_sign.field_pan_sign_document__file
 #: model:ir.model.fields,field_description:pan_sign.field_pan_sign_send__upload
 msgid "File"
@@ -1126,6 +1132,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:pan_sign.field_mail_message__id
 #: model:ir.model.fields,field_description:pan_sign.field_mail_thread__id
 #: model:ir.model.fields,field_description:pan_sign.field_pan_sign_auth__id
+#: model:ir.model.fields,field_description:pan_sign.field_pan_sign_closed__id
 #: model:ir.model.fields,field_description:pan_sign.field_pan_sign_document__id
 #: model:ir.model.fields,field_description:pan_sign.field_pan_sign_documents__id
 #: model:ir.model.fields,field_description:pan_sign.field_pan_sign_fields__id
@@ -2605,6 +2612,11 @@ msgid "Signers may be replaced"
 msgstr ""
 
 #. module: pan_sign
+#: model:ir.model.fields,field_description:pan_sign.field_sign_oca_request__pan_all_signer_ids
+msgid "Signers so far"
+msgstr ""
+
+#. module: pan_sign
 #. odoo-python
 #: code:addons/pan_sign/models/sign_oca_request_send.py:0
 msgid "Signing in person cannot be scheduled."
@@ -3111,6 +3123,12 @@ msgid ""
 "This request was made in the Sign app used before.\n"
 "                    <span invisible=\"state != '2_signed'\">The signed document and its certificate are in the attachments, as they were.</span>\n"
 "                    <span invisible=\"state != '1_draft'\">It was still waiting for signatures. Nothing was sent again: press Send to ask for them.</span>"
+msgstr ""
+
+#. module: pan_sign
+#. odoo-python
+#: code:addons/pan_sign/models/sign_oca_request_signer.py:0
+msgid "This request was not sent yet."
 msgstr ""
 
 #. module: pan_sign
