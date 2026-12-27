@@ -174,13 +174,15 @@ class SignOcaRequest(models.Model):
                 )
 
     def _pan_readers(self):
-        """Whose rights decide what may be read: who sends it, or who it is from when
-        Odoo itself sends."""
+        """Whose rights decide what may be read: who sends it. When code sends it with the
+        rights of Odoo: whoever it is from, made it or started that code, all of them."""
         self.ensure_one()
         users = self.env.user
         if self.env.su:
             made_by = self.sudo().create_uid
             users = self.sudo().user_id
+            if self.env.uid != SUPERUSER_ID and self.env.user._is_internal():
+                users |= self.env.user
             if made_by.id != SUPERUSER_ID and made_by._is_internal():
                 users |= made_by
         return users

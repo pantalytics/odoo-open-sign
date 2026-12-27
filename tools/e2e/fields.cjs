@@ -14,7 +14,7 @@ const PAGES = [
 // Where each one goes, away from the text in the middle of the page.
 const PLACES = {
     pan_textarea: {position_x: 5, position_y: 5, width: 40, height: 10},
-    pan_selection: {position_x: 55, position_y: 5, width: 35, height: 5, pan_options: "Blue\nRed"},
+    pan_selection: {position_x: 62, position_y: 5, width: 30, height: 5, pan_options: "Blue\nRed"},
     pan_initial: {position_x: 55, position_y: 15, width: 20, height: 6},
     pan_strikethrough: {position_x: 5, position_y: 20, width: 40, height: 4},
     pan_stamp: {position_x: 5, position_y: 65, width: 45, height: 14},
@@ -254,6 +254,7 @@ const dark = (r, g, b) => r + g + b < 450;
             } else {
                 await shot(page, "signer-kept");
             }
+            await page.waitForTimeout(400);
             const ready = !(await dialog.locator(".modal-footer .btn-primary").isDisabled());
             if (ready) await dialog.locator(".modal-footer .btn-primary").click();
             return ready;
@@ -298,7 +299,7 @@ const dark = (r, g, b) => r + g + b < 450;
             await frame.locator(".o_sign_oca_ready").waitFor({state: "attached", timeout: 30000});
             const sheet = frame.locator(".page").first();
             const bar = page.locator(".o_pan_editor_bar");
-            const settled = () => page.waitForLoadState("networkidle").then(() => page.waitForTimeout(300));
+            const settled = () => page.waitForTimeout(700);
             const place = async (name, x, y) => {
                 await bar.getByRole("button", {name, exact: true}).click();
                 await sheet.click({position: {x, y}});
@@ -313,6 +314,8 @@ const dark = (r, g, b) => r + g + b < 450;
             await dialog.getByLabel("Placeholder").fill("Pick a colour");
             await dialog.getByRole("button", {name: "Right"}).click();
             await dialog.getByLabel("Required").uncheck();
+            await page.mouse.move(5, 5);
+            await page.waitForTimeout(400);
             await shot(page, "editor-window");
             await dialog.getByRole("button", {name: "Save"}).click();
             await dialog.waitFor({state: "detached"});
@@ -351,7 +354,8 @@ const dark = (r, g, b) => r + g + b < 450;
             check((await items(request)).length === 11, "not deleted");
 
             // Several move together, a corner makes one larger.
-            const [first, second] = (await items(request)).filter((item) => ["signature", "pan_textarea"].includes(item.field_type));
+            // The pasted ones, which lie on top.
+            const [first, second] = (await items(request)).filter((item) => ["signature", "pan_textarea"].includes(item.field_type)).slice(-2);
             const one = frame.locator(`[data-field="${first.id}"]`);
             await page.mouse.move(box.x + 60, box.y + 60);
             await page.mouse.down();
@@ -371,6 +375,7 @@ const dark = (r, g, b) => r + g + b < 450;
             await page.mouse.move(corner.x + 67, corner.y + 37, {steps: 6});
             await page.mouse.up();
             await settled();
+            await shot(page, "editor-moved");
             const larger = (await items(request)).find((item) => item.id === first.id);
             check(larger.width > first.width + 3 && larger.height > first.height + 1, "not larger");
             const shown = await one.boundingBox();

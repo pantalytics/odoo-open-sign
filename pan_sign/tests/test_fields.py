@@ -6,7 +6,7 @@ from io import BytesIO
 from unittest.mock import patch
 
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
+from odoo.tests import Form, HttpCase, TransactionCase, new_test_user, tagged
 from odoo.tools.pdf import PdfFileReader
 
 from ..hooks import add_field_types, remember_fields
@@ -440,6 +440,28 @@ class TestFillIn(FieldCase, TransactionCase):
         request, item = self.sent(other)
         self.assertFalse(request.signatory_data[str(item["id"])]["pan_value"])
 
+    def test_each_with_their_own_group(self):
+        """Sign administrators without rights on models make them, users of Sign use them."""
+        admin = new_test_user(self.env, "fill_admin", "sign_oca.sign_oca_group_admin")
+        with Form(self.env["sign.oca.field"].with_user(admin)) as form:
+            form.name = "Reference"
+            form.field_type = "text"
+            form.pan_link = "record"
+            form.pan_model_id = self.partner_model.with_user(admin)
+            form.pan_path = "ref"
+        found = self.env["ir.model"].with_user(admin).name_search("Contact")
+        self.assertIn(self.partner_model.id, [found_id for found_id, _name in found])
+        request = self.draft()
+        request.user_id = self.ann
+        request.message_subscribe(self.ann.partner_id.ids)
+        request = request.with_user(self.ann)
+        shown = {field["id"] for field in request.get_info()["fields"]}
+        self.assertIn(form.record.id, shown)
+        [item] = request.pan_add_items([{"field_id": form.record.id}])
+        request.action_send()
+        kept = request.sudo().signatory_data[str(item["id"])]
+        self.assertEqual(kept["pan_value"], "C-2026-7")
+
     def test_read_only_without_a_value_is_not_sent(self):
         with self.assertRaisesRegex(UserError, "nothing to fill in for Ann Signer"):
             self.sent(self.linked("vat"), pan_read_only=True)
@@ -496,6 +518,11 @@ class TestFillIn(FieldCase, TransactionCase):
         request.message_subscribe(self.ann.partner_id.ids)
         with self.assertRaisesRegex(UserError, "may not read"):
             request.with_user(self.ann).action_send()
+        # Through code with all rights, on a request of somebody who may read more.
+        request.user_id = self.env.ref("base.user_admin")
+        with self.assertRaisesRegex(UserError, "may not read"):
+            request.with_user(self.ann).sudo().action_send()
+        request.user_id = self.ann
         # Odoo itself sends, for this person: with their rights, not with its own.
         with self.assertRaisesRegex(UserError, "may not read"):
             request.sudo().with_user(1).action_send()
