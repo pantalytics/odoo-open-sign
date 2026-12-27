@@ -48,7 +48,7 @@ script here, `✗` was not run, with the reason.
 | S11 | Signer | Fills in nothing | No Sign button | browser |
 | S12 | Signer | An empty drawing; Esc in the window | Nothing filled in | browser |
 | S13 | Signer | Cancelled while the page is open | Told on Sign, nothing signed | browser |
-| S24 | Signer | Next past a checkbox; several signature fields | The box is not ticked; one drawing for all, each placed by a click | browser |
+| S24 | Signer | Next past a checkbox that is not required; several signature fields | Goes to the signature, the box is not ticked; one drawing for all, each placed by a click | browser |
 | S27 | Signer | A slow line, presses Sign again | One signature | browser |
 | S28 | Signer | Types and presses Sign at once | The text is in the document | browser |
 | S30 | Signer | Leaves the question for the location open | Signs without a location | browser |
@@ -157,6 +157,60 @@ script here, `✗` was not run, with the reason.
 | T01 | Another user | Changes somebody's template | Refused | unit |
 | T02 | Another user | A template for some people only | Not seen | unit |
 | T03 | Sender | Tags, message and days of the template | On the request | unit |
+
+## Fields
+
+| Id | Who | What | Expected | Covered |
+|---|---|---|---|---|
+| F01 | Signer | Every type of field, on turned, cropped and shifted pages | Each sits in its field, upright | browser |
+| F02 | Signer | Fills in every type, led by the button | Past every required field; Sign shows at the end | browser |
+| F03 | Signer | Initials on every page | Made once, the next fields take them | browser |
+| F04 | Signer | A read only and an offered value | The first stays as sent, the second can be changed | browser |
+| F05 | Colleague | Signs again while logged in | Finds the last signature; with the link alone it is not there | browser |
+| F06 | Sender | Places, copies, pastes, resizes and deletes several fields | Kept as shown, signs | browser |
+| F07 | Sender | Links a field to something they may not read | Read only: refused; offered: left empty | unit |
+| F08 | Signer | Posts an option that is not there, or two buttons of one choice | Refused | unit |
+| F09 | Anyone | Changes the fields in the database after sending | Altered, nobody can sign | unit |
+
+## More ways to send
+
+| Id | Who | What | Expected | Covered |
+|---|---|---|---|---|
+| E01 | Sender, signer | Three PDFs in one request | The signer jumps between them, and downloads each | browser |
+| E02 | Sender | Schedules, cancels that, sends now | Filled in and fixed at the moment it leaves, with the sender's rights | browser, unit |
+| E03 | Two people | Sign in person | No mail before, the log says so, no stored signature is offered | browser, unit |
+| E04 | Signer | Asks somebody else | The first link is dead | browser |
+| E05 | Sender | From the menu of any record | Sent, and back on that record | browser |
+| E06 | Sender | One template to many contacts | A request each, all or none | browser, unit |
+| E07 | Sender | A star, counters and the menu of templates | As shown | browser |
+| E08 | Administrator | The settings | Kept | browser |
+| E09 | Everybody | Any of these screens | No script error | browser |
+
+## Public link
+
+| Id | Who | What | Expected | Covered |
+|---|---|---|---|---|
+| L01 | Visitor | Types name and address on the page of the link | A personal link by mail; the trail says the name was not checked | http |
+| L02 | Visitor | A link that was stopped, is past its day or used up | "Not in use any more" | http |
+| L03 | Sender | Shares a template with a read only field from Odoo | Refused, says why | unit |
+
+## Code by SMS
+
+| Id | Who | What | Expected | Covered |
+|---|---|---|---|---|
+| C01 | Signer | Right code, wrong code, five times wrong, after ten minutes | In; refused; a new code is needed | http |
+| C02 | Signer | The text cannot be sent | Has to wait, the sender is told; the check is not skipped | unit |
+| C03 | Sender | A signer without a mobile number | Refused at sending | unit |
+| C04 | Signer | A real phone | Gets the text | ✗ costs credits |
+
+## Seal and frame
+
+| Id | Who | What | Expected | Covered |
+|---|---|---|---|---|
+| Z01 | Anyone | Opens the sealed PDF | Sealed by the company, one byte changed shows | unit, by hand with pdfsig |
+| Z02 | Company | The certificate is past its day | Signed without a seal, the trail claims none, the sender is told | unit |
+| Z03 | Anyone | Downloads one document of a sealed envelope | It says it is a copy without the seal | unit |
+| Z04 | Anyone | Opens it in Adobe Reader | Valid seal | ✗ no Adobe Reader here |
 
 ## Quotations
 
