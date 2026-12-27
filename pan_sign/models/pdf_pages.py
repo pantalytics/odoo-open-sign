@@ -33,6 +33,7 @@ PAGE_BLOCK_TOP = 22.0
 PAGE_BLOCK_HEIGHT = 19.0
 # The default value of a field that gets the day of signing.
 DATE = "pan_date"
+ALIGN = {"left": 0, "center": 1, "right": 2}
 MAX_SIGNERS = 4
 
 
@@ -243,6 +244,26 @@ def checked_page_count(env, pdf_bytes):
             env._("Only Adobe Reader can show this form. Print it to a new PDF there.")
         )
     return pages
+
+
+def drawing(box, paint):
+    """A page of this size with what ``paint`` puts on it."""
+    buf = BytesIO()
+    can = canvas.Canvas(buf, pagesize=(float(box.width), float(box.height)))
+    paint(can)
+    can.save()
+    return PdfReader(buf).pages[0]
+
+
+def place_of(item, box):
+    """Left, bottom, width and height of a field on a page of this size."""
+    wide, high = float(box.width), float(box.height)
+    return (
+        item["position_x"] / 100 * wide,
+        (100 - item["position_y"] - item["height"]) / 100 * high,
+        item["width"] / 100 * wide,
+        item["height"] / 100 * high,
+    )
 
 
 def page_layout(index):

@@ -8,7 +8,7 @@ set -uo pipefail
 export ODOO_URL="${1:?url}" ODOO_DB="${2:?database}"
 shift 2
 here="$(cd "$(dirname "$0")" && pwd)"
-files=(positions signer sender)
+files=(positions fields signer sender)
 if [[ $# -gt 0 ]]; then files=("$1"); shift; fi
 status=0
 for file in "${files[@]}"; do

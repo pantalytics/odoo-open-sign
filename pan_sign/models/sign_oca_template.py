@@ -2,9 +2,18 @@ from datetime import timedelta
 
 from odoo import api, fields, models
 
+from .pan_sign_fields import options
+
+
+def _as_columns(vals):
+    if "pan_options" in vals:
+        return dict(vals, pan_options="\n".join(vals["pan_options"]) or False)
+    return vals
+
 
 class SignOcaTemplate(models.Model):
-    _inherit = "sign.oca.template"
+    _name = "sign.oca.template"
+    _inherit = ["sign.oca.template", "pan.sign.fields"]
 
     pan_user_id = fields.Many2one(
         "res.users",
@@ -47,6 +56,40 @@ class SignOcaTemplate(models.Model):
         for template in self:
             template.pan_can_edit = template.has_access("write")
 
+    # -- placing fields ----------------------------------------------------
+
+    def get_info(self):
+        info = super().get_info()
+        model = self.sudo().model_id.model
+        return dict(info, fields=self.env["sign.oca.field"]._pan_info(model))
+
+    def add_item(self, item_vals):
+        return self.pan_add_items([item_vals])[0]
+
+    def set_item_data(self, item_id, vals):
+        self.pan_update_items({item_id: vals})
+
+    def delete_item(self, item_id):
+        self.pan_delete_items([item_id])
+
+    def _pan_get_items(self):
+        return {item.id: item.get_info() for item in self.item_ids}
+
+    def _pan_create_items(self, vals_list):
+        items = self.env["sign.oca.template.item"].create(
+            [dict(_as_columns(vals), template_id=self.id) for vals in vals_list]
+        )
+        return items.ids
+
+    def _pan_write_items(self, changes):
+        for number, vals in changes.items():
+            self.item_ids.browse(number).write(_as_columns(vals))
+
+    def _pan_unlink_items(self, numbers):
+        self.item_ids.browse(sorted(numbers)).unlink()
+
+    # -- a request from it -------------------------------------------------
+
     def action_pan_send(self):
         self.ensure_one()
         return {
@@ -84,6 +127,28 @@ class SignOcaTemplateItem(models.Model):
 
     # Placed and forgotten must not mean that a signature can be left out.
     required = fields.Boolean(default=True)
+    pan_read_only = fields.Boolean(string="Read only")
+    pan_align = fields.Selection(
+        [("left", "Left"), ("center", "Center"), ("right", "Right")],
+        string="Text alignment",
+    )
+    pan_options = fields.Text(string="Options", help="One per line.")
+    pan_group = fields.Char(help="The buttons of one choice have the same.")
+
+    def get_info(self):
+        info = super().get_info()
+        info.update(
+            field_type=self.field_id.field_type,
+            placeholder=self.placeholder or "",
+            pan_read_only=self.pan_read_only,
+            pan_align=self.pan_align or False,
+            pan_options=options(self.pan_options),
+            pan_group=self.pan_group or False,
+        )
+        return info
+
+    def _get_full_info(self):
+        return dict(super()._get_full_info(), **self.field_id._pan_item_vals())
 
 
 class SignOcaTemplateGenerate(models.TransientModel):

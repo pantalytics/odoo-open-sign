@@ -1,6 +1,7 @@
 from . import (
     test_dutch,
     test_evidence,
+    test_fields,
     test_links,
     test_mail_problem,
     test_menu_icon,
