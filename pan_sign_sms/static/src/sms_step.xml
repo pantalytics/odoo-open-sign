@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-name="pan_sign_sms.SmsStep">
+        <Dialog title.translate="Code by SMS" size="'sm'">
+            <p t-if="!state.step.new">
+                Type the code sent to <strong class="text-nowrap" t-out="state.step.number" />.
+            </p>
+            <div t-if="state.step.error" class="alert alert-warning" role="alert" t-out="state.step.error" />
+            <form t-if="!state.step.new" t-on-submit.prevent="confirm">
+                <label class="visually-hidden" for="pan_sign_sms_code">Code</label>
+                <input id="pan_sign_sms_code" t-ref="autofocus" t-model="state.code" class="form-control form-control-lg text-center" inputmode="numeric" autocomplete="one-time-code" maxlength="10" />
+            </form>
+            <t t-set-slot="footer">
+                <button t-if="!state.step.new" class="btn btn-primary" t-att-disabled="state.busy or !state.code.trim()" t-on-click="confirm">Sign</button>
+                <button class="btn" t-att-class="state.step.new ? 'btn-primary' : 'btn-secondary'" t-att-disabled="state.busy" t-on-click="again">Send a new code</button>
+                <button class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="() => props.close()">Cancel</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

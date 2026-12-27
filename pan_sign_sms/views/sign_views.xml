@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="sign_oca_role_form_view" model="ir.ui.view">
+        <field name="name">sign.oca.role.form (in pan_sign_sms)</field>
+        <field name="model">sign.oca.role</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_role_form_view" />
+        <field name="arch" type="xml">
+            <group name="left_group" position="inside">
+                <field name="pan_extra_auth" />
+            </group>
+        </field>
+    </record>
+    <record id="sign_oca_role_tree_view" model="ir.ui.view">
+        <field name="name">sign.oca.role.list (in pan_sign_sms)</field>
+        <field name="model">sign.oca.role</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_role_tree_view" />
+        <field name="arch" type="xml">
+            <field name="partner_selection_policy" position="after">
+                <field name="pan_extra_auth" />
+            </field>
+        </field>
+    </record>
+    <record id="pan_sign_send_form" model="ir.ui.view">
+        <field name="name">pan.sign.send.form (in pan_sign_sms)</field>
+        <field name="model">pan.sign.send</field>
+        <field name="inherit_id" ref="pan_sign.pan_sign_send_form" />
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='signer_ids']/list/field[@name='email']" position="after">
+                <field name="pan_extra_auth" />
+            </xpath>
+        </field>
+    </record>
+    <record id="sign_oca_template_generate_form_view" model="ir.ui.view">
+        <field name="name">sign.oca.template.generate.form (in pan_sign_sms)</field>
+        <field name="model">sign.oca.template.generate</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_template_generate_form_view" />
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='signer_ids']/list" position="inside">
+                <field name="pan_extra_auth" />
+            </xpath>
+        </field>
+    </record>
+    <record id="sign_oca_request_form_view" model="ir.ui.view">
+        <field name="name">sign.oca.request.form (in pan_sign_sms)</field>
+        <field name="model">sign.oca.request</field>
+        <field name="inherit_id" ref="pan_sign.sign_oca_request_form_view" />
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='signer_ids']/list/field[@name='pan_email']" position="after">
+                <field name="pan_extra_auth" />
+                <field name="pan_sms_number" optional="show" column_invisible="not parent.pan_sms_waiting" />
+                <button name="action_pan_sms_number" type="object" string="Use New Number" icon="fa-refresh" column_invisible="not parent.pan_sms_waiting or not parent.pan_can_edit" invisible="pan_extra_auth != 'sms' or signed_on" />
+            </xpath>
+            <field name="signer_ids" position="before">
+                <field name="pan_sms_waiting" invisible="1" />
+                <field name="pan_can_edit" invisible="1" />
+            </field>
+        </field>
+    </record>
+</odoo>
