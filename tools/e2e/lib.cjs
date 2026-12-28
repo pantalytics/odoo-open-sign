@@ -242,6 +242,28 @@ function inkBox(image, matches) {
     return box && [(box[0] / image.w) * 100, (box[1] / image.h) * 100, ((box[2] + 1) / image.w) * 100, ((box[3] + 1) / image.h) * 100];
 }
 
+/** The ink in a part of the page, in percent of the page, or null. */
+function inkIn(image, [left, top, right, bottom], matches) {
+    const at = (x, y) => {
+        const px = (x / image.w) * 100;
+        const py = (y / image.h) * 100;
+        return px >= left && px <= right && py >= top && py <= bottom;
+    };
+    let box = null;
+    let count = 0;
+    for (let y = 0; y < image.h; y++) {
+        for (let x = 0; x < image.w; x++) {
+            const i = (y * image.w + x) * 3;
+            if (at(x, y) && matches(image.data[i], image.data[i + 1], image.data[i + 2])) {
+                box = box || [x, y, x, y];
+                box = [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)];
+                count += 1;
+            }
+        }
+    }
+    return box && {box: [(box[0] / image.w) * 100, (box[1] / image.h) * 100, ((box[2] + 1) / image.w) * 100, ((box[3] + 1) / image.h) * 100], count};
+}
+
 class Report {
     constructor() {
         this.failed = 0;
@@ -269,7 +291,7 @@ function check(ok, message) {
     if (!ok) throw new Error(message);
 }
 
-module.exports = {URL_BASE, Odoo, Report, chromium, check, fillSignature, inkBox, link, makePdf, open, person, render, send, sign, signFrame};
+module.exports = {URL_BASE, Odoo, Report, chromium, check, fillSignature, inkBox, inkIn, link, makePdf, open, person, render, send, sign, signFrame};
 
 /** A PNG with a red top left quarter and blue for the rest: shows place and direction. */
 function marker(w = 60, h = 20) {
@@ -312,7 +334,17 @@ async function signByHttp(url, values = {}) {
         if (item.role_id !== info.role_id) continue;
         item.value =
             values[item.field_type] ??
-            {signature: marker(), text: "Typed text", check: true}[item.field_type];
+            {
+                signature: marker(),
+                text: "Typed text",
+                check: true,
+                pan_initial: marker(40, 20),
+                pan_radio: !Object.values(info.items).some((other) => other.pan_group === item.pan_group && other.value),
+                pan_selection: (item.pan_options || [])[0],
+                pan_stamp: "Example Works\nMain Street 1",
+                pan_strikethrough: true,
+                pan_textarea: "First line\nSecond line",
+            }[item.field_type];
     }
     return visitor.post(`/sign_oca/sign/${signer}/${token}`, {items: info.items});
 }

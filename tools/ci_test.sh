@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install pan_sign and pan_sign_sale in a fresh database and run their tests,
+# Install pan_sign and its bridges in a fresh database and run their tests,
 # against OCA/sign on the same series.
 #
 # Two ways to run, one script:
@@ -25,8 +25,8 @@ if [[ -z "$oca_sign" ]]; then
   git clone -q --depth 1 --branch "$series" https://github.com/OCA/sign.git "$work/sign"
   oca_sign="$work/sign"
 fi
-modules="pan_sign,pan_sign_sale"
-args=(-i "$modules" --test-enable --test-tags="/pan_sign,/pan_sign_sale" --stop-after-init --log-level=test --without-demo=True)
+modules="pan_sign,pan_sign_sale,pan_sign_certificate,pan_sign_sms"
+args=(-i "$modules" --test-enable --test-tags="/${modules//,/,/}" --stop-after-init --log-level=test --without-demo=True)
 
 if [[ -n "${ODOO_SRC:-}" ]]; then
   db="sign_ci_$$"

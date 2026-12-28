@@ -1,3 +1,5 @@
+import logging
+
 from odoo import SUPERUSER_ID, http
 from odoo.addons.pan_sign.models import languages
 from odoo.addons.portal.controllers.portal import CustomerPortal
@@ -5,6 +7,8 @@ from odoo.addons.sign_oca.controllers.main import PortalSign
 from odoo.exceptions import AccessError, MissingError, UserError
 from odoo.http import request
 from odoo.tools import consteq
+
+_logger = logging.getLogger(__name__)
 
 
 def _pdf_response(name, content, download=True):
@@ -30,10 +34,14 @@ class PanSignPortal(CustomerPortal):
             .browse(int(document_id))
             .exists()
         )
-        if not signer:
+        if not signer or signer.pan_replaced_on:
             raise MissingError(request.env._("This document does not exist."))
         token = signer.access_token
         if not token or not access_token or not consteq(token, access_token):
+            # Or the device that whoever sent it handed over, while they are logged in.
+            user = signer.env["res.users"].browse(request.session.uid or [])
+            signer = signer._pan_with_person(access_token, user)
+        if not signer:
             raise AccessError(request.env._("This link is not valid."))
         return self._pan_in_language_of(signer)
 
@@ -73,7 +81,11 @@ class PanSignPortal(CustomerPortal):
     def pan_sign_open(self, signer_id, **kwargs):
         """From the inbox of a user to their own signing link."""
         signer = request.env["sign.oca.request.signer"].sudo().browse(signer_id)
-        if not signer.exists() or signer.partner_id != request.env.user.partner_id:
+        if (
+            not signer.exists()
+            or signer.pan_replaced_on
+            or signer.partner_id != request.env.user.partner_id
+        ):
             raise request.not_found()
         signer._portal_ensure_token()
         return request.redirect(signer.access_url)
@@ -91,7 +103,132 @@ class PanSignPortal(CustomerPortal):
             if request.httprequest.method != "POST":
                 return request.render("pan_sign.portal_refuse", {"signer": signer})
             signer._pan_refuse(reason, access_token=access_token)
-        return request.redirect(signer.access_url)
+        return request.redirect(signer._pan_url())
+
+    @http.route(
+        "/pan_sign/signed/<int:signer_id>/<string:access_token>/<int:document_id>",
+        type="http",
+        auth="public",
+        website=True,
+    )
+    def pan_sign_signed_part(self, signer_id, access_token, document_id, **kwargs):
+        """One of the documents that were signed together."""
+        sign_request = self._pan_signer(signer_id, access_token).request_id
+        document = sign_request._pan_envelope().filtered(lambda d: d.id == document_id)
+        if sign_request.state != "2_signed" or not document:
+            raise request.not_found()
+        return _pdf_response(*sign_request._pan_download_document(document))
+
+    @http.route("/pan_sign/document/<int:document_id>", type="http", auth="user")
+    def pan_sign_document(self, document_id, **kwargs):
+        """The same for a user who can read the request, or its template."""
+        document = request.env["pan.sign.document"].browse(document_id).exists()
+        if not document or not document.has_access("read"):
+            raise request.not_found()
+        sign_request = document.request_id
+        if not sign_request:
+            return _pdf_response(f"{document.name}.pdf", document._pan_content())
+        if not sign_request.has_access("read"):
+            raise request.not_found()
+        own = sign_request.sudo().signer_ids.filtered(
+            lambda s: s.partner_id == request.env.user.partner_id
+        )
+        # Somebody who only signs it has to wait for their turn, as with the whole.
+        colleague = request.env.user.has_group("sign_oca.sign_oca_group_user")
+        if not colleague and not any(signer._pan_may_read() for signer in own):
+            raise request.not_found()
+        return _pdf_response(*sign_request.sudo()._pan_download_document(document))
+
+    # -- in person -----------------------------------------------------------
+
+    def _pan_in_person_request(self, request_id):
+        sign_request = request.env["sign.oca.request"].sudo().browse(request_id)
+        if (
+            not sign_request.exists()
+            or sign_request.user_id != request.env.user
+            or not sign_request.pan_in_person
+        ):
+            raise request.not_found()
+        return sign_request
+
+    @http.route(
+        "/pan_sign/in_person/<int:request_id>", type="http", auth="user", website=True
+    )
+    def pan_sign_in_person(self, request_id, **kwargs):
+        """For whoever sent it: who signs next on this device."""
+        sign_request = self._pan_in_person_request(request_id)
+        return request.render("pan_sign.portal_in_person", {"document": sign_request})
+
+    @http.route(
+        "/pan_sign/in_person/<int:request_id>/<int:signer_id>",
+        type="http",
+        auth="user",
+        website=True,
+        methods=["POST"],
+    )
+    def pan_sign_hand_over(self, request_id, signer_id, **kwargs):
+        sign_request = self._pan_in_person_request(request_id)
+        signer = sign_request.signer_ids.filtered(lambda s: s.id == signer_id)
+        user = request.env.user
+        if not signer or not signer._pan_is_open():
+            return request.redirect(f"/pan_sign/in_person/{request_id}")
+        if signer.partner_id == user.partner_id:
+            # Their own signature: nothing is handed over.
+            signer._portal_ensure_token()
+            return request.redirect(signer.access_url)
+        signer = signer.with_user(SUPERUSER_ID)
+        return request.redirect(
+            signer._pan_open_in_person(signer.env["res.users"].browse(user.id))
+        )
+
+    @http.route(
+        "/pan_sign/share/<int:share_id>/<string:access_token>",
+        type="http",
+        auth="public",
+        website=True,
+        sitemap=False,
+        methods=["GET", "POST"],
+    )
+    def pan_sign_share(
+        self, share_id, access_token, name="", email="", sent="", **kwargs
+    ):
+        """Anyone with this link asks for a copy, which comes by mail to be signed."""
+        share = request.env["pan.sign.share"].sudo().browse(share_id).exists()
+        if not share or not consteq(share.access_token, access_token):
+            return self._pan_share_page(None)
+        error = False
+        if request.httprequest.method == "POST" and share.state == "open":
+            error = self._pan_ask_copy(share, name, email)
+            if not error:
+                url = f"/pan_sign/share/{share_id}/{access_token}?sent=1"
+                return request.redirect(url, code=303)
+        return self._pan_share_page(
+            share, sent=bool(sent), error=error, name=name, email=email
+        )
+
+    def _pan_ask_copy(self, share, name, email):
+        try:
+            # Google reCAPTCHA or Turnstile, when one of them is set up here.
+            request.env["ir.http"]._verify_request_recaptcha_token("pan_sign_share")
+        except UserError as error:
+            return str(error)
+        try:
+            with request.env.cr.savepoint():
+                return share._pan_ask(name, email)
+        except UserError:
+            # Such as a template somebody changed. Its words are for the sender.
+            _logger.warning(
+                "Public sign link %s: nothing sent", share.id, exc_info=True
+            )
+            return request.env._("This does not work now. Ask who gave you the link.")
+
+    def _pan_share_page(self, share, **values):
+        response = request.render(
+            "pan_sign.portal_share", dict(values, share=share, no_header=True)
+        )
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
+        response.headers["Referrer-Policy"] = "same-origin"
+        return response
 
 
 class PanPortalSign(PortalSign):
@@ -141,8 +278,15 @@ class PanPortalSign(PortalSign):
             ) from error
         if not signer._pan_is_open():
             # Signed in another tab or with the answer lost on the way, cancelled,
-            # expired: the page of the link says which.
-            return {"type": "ir.actions.act_url", "url": signer.access_url}
+            # expired: the page of the link says which, and so does the answer.
+            answer = {"type": "ir.actions.act_url", "url": signer._pan_url()}
+            try:
+                signer._pan_check_open()
+            except UserError as error:
+                answer["pan_not_signed"] = str(error)
+            return answer
+        # What the signer showed for the extra step. sign_oca does not know of it.
+        request.update_context(pan_extra=kwargs.pop("extra", None))
         return super().get_sign_oca_sign_access(
             signer_id, access_token, items, **kwargs
         )
@@ -152,6 +296,7 @@ class PanPortalSign(PortalSign):
         return [
             ("request_id.state", "in", ("0_sent", "2_signed")),
             ("partner_id", "=", request.env.user.partner_id.id),
+            ("pan_replaced_on", "=", False),
         ]
 
     def _get_my_sign_requests_searchbar_filters(self):

@@ -48,7 +48,7 @@ script here, `✗` was not run, with the reason.
 | S11 | Signer | Fills in nothing | No Sign button | browser |
 | S12 | Signer | An empty drawing; Esc in the window | Nothing filled in | browser |
 | S13 | Signer | Cancelled while the page is open | Told on Sign, nothing signed | browser |
-| S24 | Signer | Next past a checkbox; several signature fields | The box is not ticked; one drawing for all, each placed by a click | browser |
+| S24 | Signer | Next past a checkbox that is not required; several signature fields | Goes to the signature, the box is not ticked; one drawing for all, each placed by a click | browser |
 | S27 | Signer | A slow line, presses Sign again | One signature | browser |
 | S28 | Signer | Types and presses Sign at once | The text is in the document | browser |
 | S30 | Signer | Leaves the question for the location open | Signs without a location | browser |
@@ -148,6 +148,10 @@ script here, `✗` was not run, with the reason.
 | D14 | Four signers in order with long addresses, each reminded three times | Every event is in the audit trail | unit, by hand |
 | D15 | A scan without text, a page of A0, a page without content, the same page twice, 120 pages of links to each other, a comment, a form value that was never drawn | Signs, and all of it is still there | by hand |
 | D16 | A PDF whose first page is cut off halfway in its compressed text, signed at the bottom of the last page | The sender is told | ✗ the page of the signer stays without fields |
+| D17 | One of several documents, or the PDF they are joined in, replaced through its attachment before sending, in a request or a template | Refused; replaced in the database, it cannot be sent | unit |
+| D18 | A user or an administrator saves a default for a field of the evidence, the status or the log, or sends one along, and then replaces a signer, sends or signs | The signature, the status and the log have what happened, not the default | unit |
+| D19 | The pages of one of several documents are not those of the PDF they are joined in | It cannot be sent; removing it and adding it again helps | unit |
+| D20 | A sender takes the numbering of signatures off a signer in a draft | The signature has its hash all the same | unit |
 
 ## Templates
 
@@ -157,6 +161,81 @@ script here, `✗` was not run, with the reason.
 | T01 | Another user | Changes somebody's template | Refused | unit |
 | T02 | Another user | A template for some people only | Not seen | unit |
 | T03 | Sender | Tags, message and days of the template | On the request | unit |
+
+## Fields
+
+| Id | Who | What | Expected | Covered |
+|---|---|---|---|---|
+| F01 | Signer | Every type of field, on turned, cropped and shifted pages | Each sits in its field, upright | browser |
+| F02 | Signer | Fills in every type, led by the button | Past every required field; Sign shows at the end | browser |
+| F03 | Signer | Initials on every page | Made once, the next fields take them | browser |
+| F04 | Signer | A read only and an offered value | The first stays as sent, the second can be changed | browser |
+| F05 | Colleague | Signs again while logged in | Finds the last signature; with the link alone it is not there | browser |
+| F06 | Sender | Places, copies, pastes, resizes and deletes several fields | Kept as shown, signs | browser |
+| F07 | Sender | Links a field to something they may not read | Read only: refused; offered: left empty | unit |
+| F08 | Signer | Posts an option that is not there, or two buttons of one choice | Refused | unit |
+| F09 | Anyone | Changes the fields in the database after sending | Altered, nobody can sign | unit |
+| F10 | Colleague who signs too | Reads the fields and the log over RPC | Not what was offered or filled in for another signer | unit |
+| F11 | Administrator of the settings | Reads or replaces a stored signature through its file | Refused | unit |
+| F12 | Signer | On a phone: taps beside a small box, two options close together, a double tap | The nearest box is set, a choice stays, what is typed can be read | browser |
+| F13 | Colleague who signs too | Reads the hash of the fields, to try what was offered to another until it fits | Refused; Altered still shows to the sender | unit |
+
+## More ways to send
+
+| Id | Who | What | Expected | Covered |
+|---|---|---|---|---|
+| E01 | Sender, signer | Three PDFs in one request | The signer jumps between them, and downloads each | browser |
+| E02 | Sender | Schedules, cancels that, sends now | Filled in and fixed at the moment it leaves, with the sender's rights | browser, unit |
+| E03 | Two people | Sign in person | No mail before, the log says so, no stored signature is offered | browser, unit |
+| E04 | Signer | Asks somebody else | The first link is dead | browser |
+| E05 | Sender | From the menu of any record | Sent, and back on that record | browser |
+| E06 | Sender | One template to many contacts | A request each, all or none | browser, unit |
+| E07 | Sender | A star, counters and the menu of templates | As shown | browser |
+| E08 | Administrator | The settings | Kept | browser |
+| E09 | Everybody | Any of these screens | No script error | browser |
+| E10 | Colleague or customer with a login | Was replaced, and opens the button of the first mail | 404, also for the signed PDF | http |
+| E11 | Manager | Schedules in the name of a colleague who may read more | The manager is in the log; a field gets only what both may read | unit |
+| E12 | Signer | Signs with a link that was not mailed: in person, opened in Odoo, or the mail failed | The audit trail does not say it was sent to their address | unit, http |
+| E13 | Second in order | Reads one of several documents over RPC before their turn | Nothing | unit |
+| E14 | Anyone | Looks at a request from another time zone than the sender | Valid until is a day of the sender | unit |
+| E15 | Sender | Looks at the signers of a request, on a desk and on a phone | Name, status and buttons are in view; Draft, Sent, Signed in that order | browser |
+| E16 | Sender | Replaces a signer with something that is no address, or with another address for a contact that has one | Refused; the contact changes only with "Change Email of Contact" ticked | unit |
+| E17 | Colleague who signs too | Follows the request, before their turn or after they were replaced | Reads what a signer reads: no filled in values and no documents before their turn, nothing once replaced | unit |
+| E18 | Colleague who was replaced | Looks in the inbox | Nothing to sign there any more | unit |
+| E19 | Colleague who signs | Signs before their turn, too late, or on a cancelled request, on the page or in Odoo | Is told why, and that is all | unit, http |
+| E20 | Signer | Has a new address, and the mail with the new link fails | The audit trail does not say a mail arrived because the one before did | unit |
+
+## Public link
+
+| Id | Who | What | Expected | Covered |
+|---|---|---|---|---|
+| L01 | Visitor | Types name and address on the page of the link | A personal link by mail; the trail says the name was not checked | http |
+| L02 | Visitor | A link that was stopped, is past its day or used up | "Not in use any more" | http |
+| L03 | Sender | Shares a template with a read only field from Odoo | Refused, says why | unit |
+| L04 | Sender | May no longer read the template of their link, or left the company | The link is stopped | unit |
+| L05 | Responsible for a template | Looks at links others made for it | Sees and stops them, does not get the link itself | unit |
+| L07 | Sender | Opens Share Link and discards, or presses Create Link | No link; a link | browser, unit |
+
+## Code by SMS
+
+| Id | Who | What | Expected | Covered |
+|---|---|---|---|---|
+| C01 | Signer | Right code, wrong code, five times wrong, after ten minutes | In; refused; a new code is needed | http |
+| C02 | Signer | The text cannot be sent | Has to wait, the sender is told; the check is not skipped | unit |
+| C03 | Sender | A signer without a mobile number | Refused at sending | unit |
+| C04 | Signer | A real phone | Gets the text | ✗ costs credits |
+| C05 | Sender | Replaces a signer whose code goes to another number | The log has both numbers | unit |
+| C06 | Administrator | Uninstalls the app while a role asks for a code | The role and drafts ask for nothing, sending works; who was asked already, or is scheduled, cannot sign or be sent without it | unit |
+
+## Seal and frame
+
+| Id | Who | What | Expected | Covered |
+|---|---|---|---|---|
+| Z01 | Anyone | Opens the sealed PDF | Sealed by the company, one byte changed shows | unit, by hand with pdfsig |
+| Z02 | Company | The certificate is past its day | Signed without a seal, the trail claims none, the sender is told | unit |
+| Z03 | Anyone | Downloads one document of a sealed envelope | It says it is a copy without the seal | unit |
+| Z04 | Anyone | Opens it in Adobe Reader | Valid seal | ✗ no Adobe Reader here |
+| Z05 | Company | The private key is replaced by one of another certificate | The settings say so; signed without a seal, the trail claims none | unit |
 
 ## Quotations
 
@@ -205,4 +284,5 @@ script here, `✗` was not run, with the reason.
 | U03 | Administrator | Deleted or changed a mail template or role, then upgrades | Stays that way | unit |
 | U04 | admin and demo | Every menu of Sign and Sales, and one record in each | No error | by hand |
 | U07 | Administrator | Installs or upgrades, looks at the home screen | Sign has our icon of now, also where an older one of ours was; one they chose or uploaded stays | unit |
+| U08 | Administrator | Upgrades a Dutch database | The new field types, mail and scheduled action are in Dutch | unit, by hand |
 | B12 | Sender | All screens above | No script errors | browser |

@@ -1,0 +1,12 @@
+.o_pan_sign_documents {
+    flex: 0 0 auto;
+    overflow-x: auto;
+    background-color: $white;
+    border-bottom: 1px solid $border-color;
+    .btn {
+        flex: 0 0 auto;
+        max-width: 240px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}

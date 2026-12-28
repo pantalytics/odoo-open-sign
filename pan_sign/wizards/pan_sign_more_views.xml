@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="pan_sign_schedule_form" model="ir.ui.view">
+        <field name="name">pan.sign.schedule.form</field>
+        <field name="model">pan.sign.schedule</field>
+        <field name="arch" type="xml">
+            <form string="Schedule">
+                <group>
+                    <field name="request_id" invisible="1" />
+                    <field name="scheduled_on" />
+                </group>
+                <footer>
+                    <button string="Schedule" name="action_schedule" type="object" class="btn-primary" data-hotkey="q" />
+                    <button string="Discard" special="cancel" data-hotkey="x" />
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="pan_sign_replace_form" model="ir.ui.view">
+        <field name="name">pan.sign.replace.form</field>
+        <field name="model">pan.sign.replace</field>
+        <field name="arch" type="xml">
+            <form string="Replace Signer">
+                <group>
+                    <field name="signer_id" invisible="1" />
+                    <field name="partner_id" />
+                    <field name="email" widget="email" required="1" />
+                    <field name="has_other_email" invisible="1" />
+                    <field name="change_email" invisible="not has_other_email" />
+                </group>
+                <footer>
+                    <button string="Replace" name="action_replace" type="object" class="btn-primary" data-hotkey="q" invisible="has_other_email and not change_email" />
+                    <button string="Discard" special="cancel" data-hotkey="x" />
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="pan_sign_many_form" model="ir.ui.view">
+        <field name="name">pan.sign.many.form</field>
+        <field name="model">pan.sign.many</field>
+        <field name="arch" type="xml">
+            <form string="Send for signature">
+                <field name="role_ids" invisible="1" />
+                <group>
+                    <field name="template_id" options="{'no_create': True, 'no_open': True}" />
+                    <field name="partner_ids" widget="many2many_tags_email" context="{'show_email': True}" />
+                    <field name="role_id" options="{'no_create': True, 'no_open': True}" invisible="not signer_ids" />
+                </group>
+                <field name="signer_ids" invisible="not signer_ids">
+                    <list editable="bottom" create="0" delete="0">
+                        <field name="role_id" readonly="1" force_save="1" />
+                        <field name="partner_id" required="1" />
+                    </list>
+                </field>
+                <group>
+                    <field name="message" placeholder="A note for the signers (optional)" />
+                    <field name="scheduled_on" />
+                    <field name="cc_ids" widget="many2many_tags_email" context="{'show_email': True}" />
+                    <field name="attachment_ids" widget="many2many_binary" />
+                    <field name="may_replace" />
+                </group>
+                <footer>
+                    <button string="Send" name="action_send" type="object" class="btn-primary" data-hotkey="q" invisible="scheduled_on" />
+                    <button string="Schedule" name="action_send" type="object" class="btn-primary" data-hotkey="q" invisible="not scheduled_on" />
+                    <button string="Discard" special="cancel" data-hotkey="x" />
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="pan_sign_many_action" model="ir.actions.act_window">
+        <field name="name">Send for Signature</field>
+        <field name="res_model">pan.sign.many</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="binding_model_id" ref="base.model_res_partner" />
+        <field name="binding_view_types">list,kanban</field>
+        <field name="group_ids" eval="[(4, ref('sign_oca.sign_oca_group_user'))]" />
+    </record>
+</odoo>

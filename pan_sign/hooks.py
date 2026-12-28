@@ -18,6 +18,7 @@ def post_init_hook(env):
     clean_messages(env)
     remember_what_was_kept(env)
     remember_open_documents(env)
+    remember_fields(env)
     tell_prints_apart(env)
     open_to_administrators(env)
     speak_own_language(env)
@@ -45,6 +46,12 @@ def names(env):
         "sign_oca.sign_field_text": _("Text"),
         "sign_oca.sign_field_signature": _("Signature"),
         "sign_oca.sign_field_check": _("Checkbox"),
+        "pan_sign.sign_field_textarea": _("Multiline Text"),
+        "pan_sign.sign_field_selection": _("Selection"),
+        "pan_sign.sign_field_radio": _("Radio Buttons"),
+        "pan_sign.sign_field_initial": _("Initials"),
+        "pan_sign.sign_field_strikethrough": _("Strikethrough"),
+        "pan_sign.sign_field_stamp": _("Stamp"),
         "sign_oca.sign_role_customer": _("Customer"),
         "sign_oca.sign_role_employee": _("Employee"),
         **{
@@ -54,7 +61,43 @@ def names(env):
     }
 
 
-def speak_own_language(env):
+NEW_FIELDS = (
+    "textarea",
+    "selection",
+    "radio",
+    "initial",
+    "strikethrough",
+    "stamp",
+)
+
+
+def add_field_types(env):
+    """The types that came with 19.0.1.7.0, on a database that is older. Only then: who
+    deletes one afterwards does not get it back."""
+    english = names(env(context={**env.context, "lang": "en_US"}))
+    made = []
+    for kind in NEW_FIELDS:
+        xml_id = f"pan_sign.sign_field_{kind}"
+        if env.ref(xml_id, raise_if_not_found=False):
+            continue
+        field = env["sign.oca.field"].create(
+            {"name": english[xml_id], "field_type": f"pan_{kind}"}
+        )
+        env["ir.model.data"].create(
+            {
+                "module": "pan_sign",
+                "name": f"sign_field_{kind}",
+                "model": field._name,
+                "res_id": field.id,
+                "noupdate": True,
+            }
+        )
+        made.append(xml_id)
+    if made:
+        speak_own_language(env, made)
+
+
+def speak_own_language(env, only=None):
     """Give them the name in the language most colleagues use. What somebody changed is
     theirs, and an upgrade does not take this name away again."""
     colleagues = env["res.users"].search([("share", "=", False)])
@@ -63,6 +106,8 @@ def speak_own_language(env):
     english = names(env(context={**env.context, "lang": "en_US"}))
     own = names(env(context={**env.context, "lang": lang}))
     for xml_id, shipped in english.items():
+        if only is not None and xml_id not in only:
+            continue
         record = env.ref(xml_id, raise_if_not_found=False)
         # sign_oca calls its box Check.
         shipped = "Check" if shipped == "Checkbox" else shipped
@@ -143,6 +188,20 @@ def remember_open_documents(env):
         elif request.pan_original_hash:
             found = request.pan_original_hash
         request.pan_data_hash = found
+
+
+def remember_fields(env):
+    """The hash of the fields of every open request. The fields stay as they are."""
+    requests = env["sign.oca.request"].with_context(active_test=False)
+    todo = requests.search(
+        [
+            ("state", "=", "0_sent"),
+            ("pan_fields_hash", "=", False),
+            ("pan_imported", "=", False),
+        ]
+    )
+    for request in one_by_one(todo):
+        request.pan_fields_hash = request._pan_fields_digest()
 
 
 def tell_prints_apart(env):

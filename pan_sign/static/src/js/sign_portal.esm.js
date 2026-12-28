@@ -9,6 +9,7 @@ const SHOW_ONLY = 1;
 // The browser asks whether the page may know the location. Who leaves that question
 // open still signs, without a location.
 const LOCATION_WAIT = 8000;
+const TEXTS = ["text", "pan_textarea"];
 document.addEventListener("webviewerloaded", (ev) => {
     ev.detail.source.PDFViewerApplicationOptions.set("annotationMode", SHOW_ONLY);
 });
@@ -25,10 +26,16 @@ patch(SignOcaPdfPortal.prototype, {
         await super.willStart(...arguments);
         const unprintable = (this.info.pan_sign && this.info.pan_sign.unprintable) || [];
         for (const item of Object.values(this.info.items)) {
-            if (item.role_id !== this.info.role_id || item.field_type !== "text") {
+            if (item.role_id !== this.info.role_id || !TEXTS.includes(item.field_type)) {
                 continue;
             }
-            if (unprintable.includes(item.default_value)) {
+            if (item.pan_value) {
+                // Read from Odoo when it was sent.
+                item.value = item.value || item.pan_value;
+            } else if (item.pan_read_only && item.default_value !== "pan_date") {
+                // There was nothing to read, and that is what is signed.
+                continue;
+            } else if (unprintable.includes(item.default_value)) {
                 // The document cannot print it: left empty for the signer to type.
                 item.default_value = false;
                 this.info.pan_sign.type_yourself = true;
@@ -55,6 +62,12 @@ patch(SignOcaPdfPortal.prototype, {
             }
         }
     },
+    /** A module with an extra step asks for it here. `step` is what the server said,
+        `send(answer)` signs again with the answer and gives back the next step or the
+        action of who signed. Returns that action, or false when the signer stops. */
+    async panExtraStep(step) {
+        throw new Error(`No page for the extra step ${step.method}`);
+    },
     /** An error, such as a signature that cannot be read, leaves the button usable. */
     async _onClickSign(ev) {
         const button = ev.target;
@@ -65,14 +78,22 @@ patch(SignOcaPdfPortal.prototype, {
                 new Promise((resolve) => setTimeout(resolve, LOCATION_WAIT)),
             ]);
             const coords = (position && position.coords) || {};
-            const action = await this.rpc(
-                `/sign_oca/sign/${this.signer_id}/${this.access_token}`,
-                {
+            const send = (extra) =>
+                this.rpc(`/sign_oca/sign/${this.signer_id}/${this.access_token}`, {
                     items: this.info.items,
                     latitude: coords.latitude,
                     longitude: coords.longitude,
+                    ...(extra ? {extra} : {}),
+                });
+            let action = await send();
+            if (action && action.pan_extra) {
+                // Not signed yet: this signer has an extra step.
+                action = await this.panExtraStep(action.pan_extra, send);
+                if (!action) {
+                    button.disabled = false;
+                    return;
                 }
-            );
+            }
             if (action && action.url) {
                 window.location = action.url;
             } else {

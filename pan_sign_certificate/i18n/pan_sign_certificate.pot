@@ -1,0 +1,240 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pan_sign_certificate
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261223\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-27 08:24+0000\n"
+"PO-Revision-Date: 2026-12-27 08:24+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/sign_oca_request.py:0
+msgid ""
+"%(document)s is signed by everyone, but has no digital seal. Ask your "
+"administrator to look at the certificate in the settings of Sign."
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model_terms:ir.ui.view,arch_db:pan_sign_certificate.res_config_settings_view_form
+msgid "A PDF reader shows it when a signed document was changed"
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_sign_oca_request_log__action
+msgid "Action"
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_company__pan_seal_certificate_id
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__pan_seal_certificate_id
+msgid "Certificate"
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model:ir.model,name:pan_sign_certificate.model_res_company
+msgid "Companies"
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model:ir.model,name:pan_sign_certificate.model_res_config_settings
+msgid "Config Settings"
+msgstr ""
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/sign_oca_request.py:0
+msgid ""
+"Copy of pages %(pages)s, without the digital seal. The sealed document is "
+"%(document)s."
+msgstr ""
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/sign_oca_request.py:0
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_company__pan_seal
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__pan_seal
+msgid "Digital seal"
+msgstr ""
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/sign_oca_request.py:0
+msgid ""
+"Digitally sealed by %(company)s on %(when)s UTC, certificate %(serial)s"
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_company__display_name
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__display_name
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_sign_oca_request__display_name
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_sign_oca_request_log__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_company__id
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__id
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_sign_oca_request__id
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_sign_oca_request_log__id
+msgid "ID"
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_company__pan_seal_visible
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__pan_seal_visible
+msgid "Line on the first page"
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model:ir.model,name:pan_sign_certificate.model_sign_oca_request_log
+msgid "Log access and edition on requests"
+msgstr ""
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/res_company.py:0
+msgid "No certificate is chosen."
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model:ir.model.fields.selection,name:pan_sign_certificate.selection__sign_oca_request_log__action__pan_unsealed
+msgid "Not sealed"
+msgstr ""
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/sign_oca_request.py:0
+msgid "Not sealed: %s"
+msgstr ""
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/res_company.py:0
+msgid "Only a certificate with an RSA or EC key can seal a document."
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__pan_seal_problem
+msgid "Pan Seal Problem"
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model:ir.model.fields.selection,name:pan_sign_certificate.selection__sign_oca_request_log__action__pan_sealed
+msgid "Sealed"
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_sign_oca_request__pan_sealed_with
+msgid "Sealed with"
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__pan_seal_serial
+msgid "Serial number"
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model:ir.model,name:pan_sign_certificate.model_sign_oca_request
+msgid "Sign Request"
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model:ir.model.fields,help:pan_sign_certificate.field_res_company__pan_seal
+#: model:ir.model.fields,help:pan_sign_certificate.field_res_config_settings__pan_seal
+msgid ""
+"Signed documents get a signature of the certificate of this company, so "
+"every PDF reader shows it when somebody changes the file."
+msgstr ""
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/res_company.py:0
+msgid "The certificate cannot be read."
+msgstr ""
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/res_company.py:0
+msgid "The certificate expired on %s."
+msgstr ""
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/res_company.py:0
+msgid "The certificate is archived."
+msgstr ""
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/res_company.py:0
+msgid "The certificate is not made for signing."
+msgstr ""
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/res_company.py:0
+msgid "The certificate is valid from %s."
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model:ir.model.fields,help:pan_sign_certificate.field_sign_oca_request__pan_sealed_with
+msgid "The certificate of the company that sealed the signed document."
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model:ir.model.fields,help:pan_sign_certificate.field_res_config_settings__pan_seal_date_end
+msgid "The date on which the certificate expires"
+msgstr ""
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/res_company.py:0
+msgid "The private key is not the one of this certificate."
+msgstr ""
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/res_company.py:0
+msgid "The private key of the certificate is not here."
+msgstr ""
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/sign_oca_request.py:0
+msgid "The seal could not be made."
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model:ir.model.fields,help:pan_sign_certificate.field_res_config_settings__pan_seal_serial
+msgid "The serial number to add to electronic documents"
+msgstr ""
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/res_company.py:0
+msgid "This certificate is of another company."
+msgstr ""
+
+#. module: pan_sign_certificate
+#. odoo-python
+#: code:addons/pan_sign_certificate/models/sign_oca_request.py:0
+msgid ""
+"This file is sealed by %(company)s with the certificate %(certificate)s, "
+"valid until %(until)s UTC. A PDF reader shows whether it was changed since. "
+"The seal is of the company: it is not an advanced or qualified signature of "
+"a signer."
+msgstr ""
+
+#. module: pan_sign_certificate
+#: model:ir.model.fields,field_description:pan_sign_certificate.field_res_config_settings__pan_seal_date_end
+msgid "Valid until"
+msgstr ""
