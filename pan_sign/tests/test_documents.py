@@ -236,6 +236,14 @@ class TestDocuments(TemplateCase, TransactionCase):
 
 
 @tagged("post_install", "-at_install")
+class TestAssets(TransactionCase):
+    def test_no_tour_of_an_older_odoo(self):
+        """It asks for a module that is gone, and then no browser test of any app starts."""
+        paths = self.env["ir.asset"]._get_asset_paths("web.assets_tests", {})
+        self.assertFalse([path for path, *_rest in paths if "sign_tour" in path])
+
+
+@tagged("post_install", "-at_install")
 class TestDocumentsPortal(SignerCase, TemplateCase, HttpCase):
     def test_the_signer_sees_and_downloads_each(self):
         request = self.draft()

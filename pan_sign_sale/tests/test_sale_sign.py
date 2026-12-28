@@ -151,8 +151,9 @@ class TestSaleSign(SaleSignCase, TransactionCase):
             self.env.ref("sale.view_order_form").id, "form"
         )["arch"]
         button = etree.fromstring(arch).find(".//button[@id='quotation_send_primary']")
-        self.assertEqual(
-            button.get("invisible"), "(state != 'draft') or (pan_sign_waiting_since)"
+        # Another app may add its own reason after it.
+        self.assertIn(
+            "(state != 'draft') or (pan_sign_waiting_since)", button.get("invisible")
         )
 
     def test_a_quotation_that_changed(self):

@@ -43,6 +43,10 @@
             "pan_sign/static/src/xml/sign_portal.xml",
             "pan_sign/static/src/xml/sign_documents.xml",
         ],
+        # A tour of sign_oca in the way of Odoo 16. The file stops every browser test of every other app.
+        "web.assets_tests": [
+            ("remove", "sign_oca/static/src/tests/sign_tour.esm.js"),
+        ],
         "sign_oca.sign_assets": [
             "pan_sign/static/src/scss/pdf_viewer.scss",
         ],
