@@ -5,6 +5,17 @@
     "category": "Productivity",
     "author": "Pantalytics",
     "website": "https://pantalytics.com",
+    "description": """
+<h3>Open source and community</h3>
+<p>Open Sign is open source (LGPL-3). Discuss, report issues and contribute on GitHub:</p>
+<ul>
+<li><a href="https://github.com/pantalytics/odoo-open-sign" target="_blank">Repository</a></li>
+<li><a href="https://github.com/pantalytics/odoo-open-sign/issues" target="_blank">Issues</a></li>
+<li><a href="https://github.com/pantalytics/odoo-open-sign/discussions" target="_blank">Discussions</a></li>
+<li><a href="https://github.com/pantalytics/odoo-open-sign/pulls" target="_blank">Pull requests</a></li>
+<li><a href="https://github.com/pantalytics/odoo-open-sign/blob/19.0/CONTRIBUTING.md" target="_blank">CONTRIBUTING.md</a></li>
+</ul>
+""",
     "license": "LGPL-3",
     "depends": ["sign_oca", "mail", "portal"],
     "data": [
