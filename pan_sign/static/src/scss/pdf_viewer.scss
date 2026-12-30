@@ -1,0 +1,199 @@
+// The viewer's own pens and text draw on the screen only: they sign nothing.
+#editorModeButtons,
+#editorModeSeparator {
+    display: none !important;
+}
+
+// What has to be filled in has a colour, what may be left out a dotted line, and what
+// is filled in already a solid one.
+.o_sign_oca_field:not(.sign_oca_field_required) {
+    background-color: rgba(255, 255, 255, 0.85);
+    outline: 1px dotted #714b67;
+}
+.o_sign_oca_field:has(.o_pan_sign_value:not(.o_pan_sign_stamp *)) {
+    background-color: #fff;
+    outline: 1px solid #714b67;
+}
+// It is on top of the text it is about.
+.o_sign_oca_field:has(.o_pan_sign_strike) {
+    background-color: transparent;
+}
+.o_sign_oca_field {
+    input,
+    textarea,
+    select {
+        box-sizing: border-box;
+        margin: 0;
+    }
+}
+.o_pan_sign_input,
+.o_pan_sign_value,
+.o_pan_sign_empty {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    color: #000;
+    background: transparent;
+    // As large as it is printed: 10 points.
+    font: calc(max(var(--scale-factor, 1) * 10px, 7px)) / 1.2 "Noto Sans", sans-serif;
+}
+// What is typed stays readable on a phone; it scrolls when the field is too small.
+.o_pan_sign_input,
+.o_sign_oca_field input[type="text"] {
+    font-size: calc(max(var(--scale-factor, 1) * 10px, 11px));
+}
+textarea.o_pan_sign_input {
+    display: block;
+    resize: none;
+}
+.o_pan_sign_value {
+    overflow: hidden;
+    white-space: pre-line;
+}
+.o_pan_sign_radio {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+}
+.o_pan_sign_strike {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    span {
+        border-top: calc(var(--scale-factor, 1) * 1.2px) solid #000;
+    }
+}
+.o_pan_sign_stamp {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    cursor: pointer;
+    span {
+        display: block;
+    }
+}
+// In a line of text a small box would sit below its field.
+.o_sign_oca_field input[type="checkbox"],
+.o_sign_oca_field img {
+    display: block;
+}
+.o_pan_sign_stamp img,
+.o_sign_oca_field.o_pan_type_pan_initial img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+.o_pan_sign_done {
+    display: none;
+}
+
+// The editor.
+.o_sign_oca_field:has(> .o_sign_placeholder) {
+    touch-action: none;
+    cursor: move;
+    font: calc(max(var(--scale-factor, 1) * 9px, 8px)) / 1.2 "Noto Sans", sans-serif;
+    &.sign_oca_field_required {
+        background-color: rgba(255, 255, 255, 0.7);
+        box-shadow: inset 0 0 0 100vmax rgba(113, 75, 103, 0.2);
+        outline: 1px solid #714b67;
+    }
+    &.o_pan_read_only {
+        box-shadow: none;
+        background-color: #eee;
+    }
+    &.o_pan_role_1 {
+        outline-color: #017e84;
+        box-shadow: inset 0 0 0 100vmax rgba(1, 126, 132, 0.2);
+    }
+    &.o_pan_role_2 {
+        outline-color: #a05a00;
+        box-shadow: inset 0 0 0 100vmax rgba(214, 134, 26, 0.25);
+    }
+    &.o_pan_role_3 {
+        outline-color: #2b5aa8;
+        box-shadow: inset 0 0 0 100vmax rgba(43, 90, 168, 0.2);
+    }
+    &.o_pan_selected {
+        outline-width: 3px;
+    }
+    .o_sign_placeholder {
+        display: block;
+        overflow: hidden;
+        height: 100%;
+        padding: 0 2px;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        color: #111;
+        pointer-events: none;
+    }
+    .o_sign_oca_draggable {
+        position: absolute;
+        right: calc(100% + 3px);
+        top: 0;
+        z-index: 91;
+        color: #714b67;
+        font-size: 14px;
+        opacity: 0;
+    }
+    .o_sign_oca_resize {
+        right: -7px;
+        bottom: -7px;
+        width: 14px;
+        height: 14px;
+        border: 1px solid #714b67;
+        border-radius: 50%;
+        background-color: #fff;
+        opacity: 0;
+        &::before {
+            content: "";
+        }
+    }
+    &:hover,
+    &.o_pan_selected {
+        z-index: 10;
+        .o_sign_oca_draggable,
+        .o_sign_oca_resize {
+            opacity: 1;
+        }
+    }
+    &.o_pan_small .o_sign_placeholder {
+        visibility: hidden;
+    }
+}
+.o_pan_menu {
+    z-index: 200;
+    min-width: 180px;
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: 4px 0;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background-color: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    color: #111;
+    font: 14px / 1.4 "Noto Sans", sans-serif;
+    .o_sign_oca_context_menu_item {
+        padding: 4px 12px;
+        background-color: #fff;
+        cursor: pointer;
+        &:hover {
+            background-color: #eee;
+        }
+    }
+}
+.o_pan_area {
+    position: absolute;
+    z-index: 100;
+    border: 1px dashed #714b67;
+    background-color: rgba(113, 75, 103, 0.1);
+    pointer-events: none;
+}

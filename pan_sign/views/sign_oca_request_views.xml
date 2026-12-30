@@ -1,0 +1,332 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="sign_oca_request_form_view" model="ir.ui.view" forcecreate="0">
+        <field name="name">sign.oca.request.form (in pan_sign)</field>
+        <field name="model">sign.oca.request</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_request_form_view" />
+        <field name="arch" type="xml">
+            <xpath expr="//header/button[@name='cancel']" position="before">
+                <button
+                    string="Next Signatory"
+                    type="object"
+                    name="action_pan_in_person"
+                    class="btn-primary"
+                    invisible="not pan_in_person or not pan_is_sender or state != '0_sent'"
+                    groups="sign_oca.sign_oca_group_user"
+                />
+                <button
+                    string="Send reminder"
+                    type="object"
+                    name="action_pan_remind"
+                    invisible="not pan_can_edit or not pan_managed or state != '0_sent'"
+                    groups="sign_oca.sign_oca_group_user"
+                />
+            </xpath>
+            <xpath expr="//header/button[@name='cancel']" position="before">
+                <button
+                    string="Send Now"
+                    type="object"
+                    name="action_send"
+                    class="btn-primary"
+                    invisible="not pan_can_edit or state != '1_draft' or not pan_scheduled_on"
+                    groups="sign_oca.sign_oca_group_user"
+                />
+                <button
+                    string="Schedule"
+                    type="object"
+                    name="action_pan_schedule"
+                    invisible="not pan_can_edit or state != '1_draft' or pan_scheduled_on or pan_in_person"
+                    groups="sign_oca.sign_oca_group_user"
+                />
+                <button
+                    string="Cancel Schedule"
+                    type="object"
+                    name="action_pan_cancel_schedule"
+                    invisible="not pan_can_edit or state != '1_draft' or not pan_scheduled_on"
+                    groups="sign_oca.sign_oca_group_user"
+                />
+            </xpath>
+            <xpath expr="//button[@name='configure']" position="attributes">
+                <attribute name="string">Place Fields</attribute>
+                <attribute name="invisible">state != '1_draft' or pan_scheduled_on</attribute>
+            </xpath>
+            <xpath expr="//button[@name='cancel']" position="attributes">
+                <attribute name="invisible">not pan_can_edit or state not in ('0_sent', '1_draft')</attribute>
+                <attribute name="confirm">Nobody can sign this document any more. Cancel it?</attribute>
+            </xpath>
+            <xpath expr="//header/button[@name='action_send'][@icon]" position="attributes">
+                <attribute name="invisible">not pan_can_edit or state != '1_draft' or pan_scheduled_on</attribute>
+                <attribute name="class">btn-primary</attribute>
+            </xpath>
+            <xpath expr="//header/field[@name='state']" position="attributes">
+                <attribute name="statusbar_visible">1_draft,0_sent,2_signed</attribute>
+            </xpath>
+            <xpath expr="//widget[@name='web_ribbon'][@invisible=&quot;state != '2_signed'&quot;]" position="attributes">
+                <attribute name="title">Signed</attribute>
+            </xpath>
+            <xpath expr="//div[hasclass('oe_title')]//field[@name='name']" position="attributes">
+                <attribute name="readonly">state != '1_draft' or pan_scheduled_on</attribute>
+            </xpath>
+            <xpath expr="//field[@name='data']" position="attributes">
+                <attribute name="string">Document</attribute>
+                <attribute name="readonly">state != '1_draft' or pan_scheduled_on or pan_document_count</attribute>
+            </xpath>
+            <xpath expr="//sheet" position="before">
+                <div class="alert alert-info mb-0" role="status" invisible="not pan_imported">
+                    <field name="pan_imported" invisible="1" />
+                    This request was made in the Sign app used before.
+                    <span invisible="state != '2_signed'">The signed document and its certificate are in the attachments, as they were.</span>
+                    <span invisible="state != '1_draft'">It was still waiting for signatures. Nothing was sent again: press Send to ask for them.</span>
+                </div>
+            </xpath>
+            <xpath expr="//sheet" position="before">
+                <field name="pan_can_edit" invisible="1" />
+                <field name="pan_posts_on_record" invisible="1" />
+                <field name="pan_is_sender" invisible="1" />
+                <field name="pan_document_count" invisible="1" />
+                <div class="alert alert-info mb-0" role="status" invisible="not pan_scheduled_on">
+                    <div class="d-flex flex-wrap gap-1">
+                        <span>Scheduled for</span>
+                        <field name="pan_scheduled_on" class="fw-bold" />
+                    </div>
+                </div>
+                <div class="alert alert-info mb-0" role="status" invisible="pan_posts_on_record or not record_ref or state not in ('0_sent', '2_signed')">
+                    Whoever sent this may not post on the record. The messages and the signed document are here.
+                </div>
+                <div class="alert alert-danger mb-0" role="alert" invisible="not pan_altered">
+                    Changed outside Odoo since it was sent or signed: <field name="pan_altered" class="d-inline" />
+                </div>
+                <div class="alert alert-warning mb-0" role="status" invisible="not pan_refusal">
+                    Refused by <field name="pan_refusal" class="d-inline" />
+                </div>
+                <div class="alert alert-warning mb-0" role="alert" invisible="not pan_mail_problem">
+                    The mail to these signers did not arrive:
+                    <field name="pan_mail_problem" />
+                    <button
+                        name="action_pan_send_again"
+                        type="object"
+                        class="btn btn-secondary btn-sm mt-1"
+                        string="Send again"
+                        invisible="not pan_can_edit or not pan_managed"
+                        groups="sign_oca.sign_oca_group_user"
+                    />
+                </div>
+            </xpath>
+            <xpath expr="//field[@name='record_ref']" position="attributes">
+                <attribute name="string">Record</attribute>
+                <attribute name="invisible">state != '1_draft' and not record_ref</attribute>
+                <attribute name="readonly">state != '1_draft' or pan_scheduled_on</attribute>
+            </xpath>
+            <xpath expr="//field[@name='signer_ids']" position="attributes">
+                <attribute name="readonly">state != '1_draft' or pan_scheduled_on</attribute>
+            </xpath>
+            <xpath expr="//field[@name='signer_ids']" position="before">
+                <field name="pan_document_ids" nolabel="1" readonly="state != '1_draft' or pan_scheduled_on" invisible="state != '1_draft' and pan_document_count &lt; 2">
+                    <list string="Documents" editable="bottom">
+                        <field name="sequence" widget="handle" />
+                        <field name="name" string="Document" />
+                        <field name="file" filename="name" readonly="id" required="1" options="{'accepted_file_extensions': '.pdf'}" column_invisible="parent.state != '1_draft'" />
+                        <field name="pages" />
+                        <field name="file_hash" optional="hide" />
+                        <button name="action_pan_download" type="object" icon="fa-download" title="Download" invisible="not id" />
+                    </list>
+                </field>
+            </xpath>
+            <xpath expr="//field[@name='signer_ids']/list/field[@name='partner_id']" position="attributes">
+                <attribute name="string">Signer</attribute>
+            </xpath>
+            <!-- On a phone there is room for the name, the status and what to do. -->
+            <xpath expr="//field[@name='signer_ids']/list/field[@name='role_id']" position="before">
+                <xpath expr="//field[@name='signer_ids']/list/field[@name='partner_id']" position="move" />
+                <field name="pan_status" width="130px" widget="badge" decoration-success="pan_status == 'signed'" decoration-info="pan_status == 'waiting'" decoration-danger="pan_status in ('refused', 'problem')" />
+                <button
+                    name="action_pan_replace"
+                    type="object"
+                    title="Replace"
+                    icon="fa-exchange"
+                    column_invisible="not parent.pan_may_replace or not parent.pan_is_sender or parent.state != '0_sent'"
+                    invisible="signed_on or not id"
+                    groups="sign_oca.sign_oca_group_user"
+                />
+            </xpath>
+            <xpath expr="//field[@name='signer_ids']/list/field[@name='role_id']" position="attributes">
+                <attribute name="optional">show</attribute>
+            </xpath>
+            <xpath expr="//field[@name='signer_ids']/list/field[@name='signed_on']" position="attributes">
+                <attribute name="optional">show</attribute>
+            </xpath>
+            <xpath expr="//field[@name='record_ref']" position="after">
+                <field name="pan_share_id" invisible="not pan_share_id" options="{'no_open': True}" />
+                <field name="pan_tag_ids" widget="many2many_tags" options="{'color_field': 'color'}" />
+                <field name="pan_valid_until" readonly="state not in ('1_draft', '0_sent') or pan_scheduled_on" />
+                <field name="pan_batch" invisible="not pan_batch" />
+            </xpath>
+            <xpath expr="//field[@name='signer_ids']/list/field[@name='partner_id']" position="before">
+                <field name="pan_sequence" widget="handle" />
+            </xpath>
+            <xpath expr="//field[@name='signer_ids']/list" position="inside">
+                <field name="pan_email" optional="show" />
+                <field name="pan_in_person_by" optional="hide" />
+                <field name="pan_refused_on" optional="hide" />
+                <field name="pan_identified_by" optional="hide" />
+                <field name="pan_typed_name" optional="hide" />
+            </xpath>
+            <xpath expr="//field[@name='signer_ids']" position="after">
+                <group invisible="not pan_managed" string="Sending">
+                    <group>
+                        <field name="pan_managed" invisible="1" />
+                        <field name="pan_in_order" readonly="state != '1_draft' or pan_scheduled_on" invisible="signer_count &lt; 2" />
+                        <field name="pan_in_person" readonly="state != '1_draft' or pan_scheduled_on" />
+                        <field name="pan_may_replace" readonly="state != '1_draft' or pan_scheduled_on" />
+                        <field name="pan_cc_ids" widget="many2many_tags_email" context="{'show_email': True}" readonly="state != '1_draft' or pan_scheduled_on" />
+                        <field name="pan_attachment_ids" widget="many2many_binary" readonly="state != '1_draft' or pan_scheduled_on" />
+                        <field name="pan_redirect_url" readonly="state != '1_draft' or pan_scheduled_on" invisible="state != '1_draft' and not pan_redirect_url" />
+                        <field name="pan_reminder_days" readonly="state not in ('1_draft', '0_sent') or pan_scheduled_on" />
+                        <field name="pan_reminder_max" readonly="state not in ('1_draft', '0_sent') or pan_scheduled_on" />
+                        <field name="pan_reminder_count" />
+                        <field name="pan_last_sent" />
+                    </group>
+                    <group>
+                        <field name="pan_completed_on" />
+                        <field name="pan_signed_attachment_id" />
+                        <field name="pan_file_hash" />
+                        <field
+                            name="pan_original_pdf"
+                            filename="filename"
+                            invisible="not pan_original_pdf"
+                        />
+                        <field name="pan_original_hash" />
+                        <field name="pan_signed_hash" />
+                    </group>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="sign_oca_request_kanban_view" model="ir.ui.view" forcecreate="0">
+        <field name="name">sign.oca.request.kanban (in pan_sign)</field>
+        <field name="model">sign.oca.request</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_request_kanban_view" />
+        <field name="arch" type="xml">
+            <kanban position="attributes">
+                <attribute name="create">false</attribute>
+            </kanban>
+            <xpath expr="//t[@t-name='card']//field[@name='signer_ids']" position="attributes">
+                <attribute name="widget">pan_sign_signers</attribute>
+            </xpath>
+            <xpath expr="//t[@t-name='card']//field[@name='name']" position="after">
+                <div class="d-flex align-items-center gap-2 mt-1">
+                    <field
+                        name="state"
+                        widget="badge"
+                        decoration-info="state == '0_sent'"
+                        decoration-success="state == '2_signed'"
+                        decoration-danger="state == '3_cancel'"
+                    />
+                    <span class="text-muted small"><field name="signed_count" />/<field name="signer_count" /> signed</span>
+                    <span class="text-danger small" invisible="not pan_mail_problem">Mail did not arrive</span>
+                </div>
+                <div class="text-muted small" invisible="not pan_scheduled_on">Scheduled for <field name="pan_scheduled_on" /></div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="sign_oca_request_tree_view" model="ir.ui.view" forcecreate="0">
+        <field name="name">sign.oca.request.list (in pan_sign)</field>
+        <field name="model">sign.oca.request</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_request_tree_view" />
+        <field name="arch" type="xml">
+            <field name="state" position="attributes">
+                <attribute name="widget">badge</attribute>
+                <attribute name="decoration-info">state == '0_sent'</attribute>
+                <attribute name="decoration-success">state == '2_signed'</attribute>
+                <attribute name="decoration-danger">state == '3_cancel'</attribute>
+            </field>
+            <field name="signer_ids" position="attributes">
+                <attribute name="widget">pan_sign_signers</attribute>
+            </field>
+            <field name="signer_ids" position="after">
+                <field name="pan_scheduled_on" optional="hide" />
+                <field name="pan_valid_until" optional="hide" />
+                <field name="pan_batch" optional="hide" />
+            </field>
+        </field>
+    </record>
+
+    <record id="sign_oca_request_signer_form_view" model="ir.ui.view" forcecreate="0">
+        <field name="name">sign.oca.request.signer.form (in pan_sign)</field>
+        <field name="model">sign.oca.request.signer</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_request_signer_form_view" />
+        <field name="arch" type="xml">
+            <field name="signed_on" position="attributes">
+                <attribute name="readonly">1</attribute>
+            </field>
+            <field name="latitude" position="attributes">
+                <attribute name="readonly">1</attribute>
+            </field>
+            <field name="longitude" position="attributes">
+                <attribute name="readonly">1</attribute>
+            </field>
+        </field>
+    </record>
+
+    <data noupdate="1">
+        <record id="sign_oca.sign_oca_request_act_window" model="ir.actions.act_window" forcecreate="0">
+            <field name="help" type="html">
+                <p class="o_view_nocontent_smiling_face">No signature requests yet</p>
+                <p>Send a document, or send one from its own record.</p>
+            </field>
+        </record>
+    </data>
+
+    <!-- The app opens on what was sent and what came back. -->
+    <data noupdate="1">
+        <record id="sign_oca.sign_oca_request_menu" model="ir.ui.menu" forcecreate="0">
+            <field name="sequence" eval="5" />
+        </record>
+    </data>
+
+    <record id="sign_oca_request_search_view" model="ir.ui.view" forcecreate="0">
+        <field name="name">sign.oca.request.search (in pan_sign)</field>
+        <field name="model">sign.oca.request</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_request_search_view" />
+        <field name="arch" type="xml">
+            <field name="template_id" position="after">
+                <field name="pan_tag_ids" />
+                <field name="pan_batch" />
+            </field>
+            <filter name="to_sign_by_me" position="attributes">
+                <attribute name="string">To sign by me</attribute>
+                <attribute name="domain">[('state', '=', '0_sent'), ('signer_ids', 'any', [('partner_id.user_ids', 'in', uid), ('signed_on', '=', False)])]</attribute>
+            </filter>
+            <filter name="sent" position="attributes">
+                <attribute name="string">In progress</attribute>
+            </filter>
+            <filter name="canceled" position="attributes">
+                <attribute name="string">Refused or cancelled</attribute>
+            </filter>
+            <filter name="sent" position="before">
+                <filter name="pan_scheduled" string="Scheduled" domain="[('pan_scheduled_on', '!=', False)]" />
+            </filter>
+            <filter name="group_by_state" position="after">
+                <filter name="group_by_pan_batch" string="Sent together" context="{'group_by': 'pan_batch'}" />
+            </filter>
+        </field>
+    </record>
+
+    <record id="sign_oca_request_log_tree_view" model="ir.ui.view" forcecreate="0">
+        <field name="name">sign.oca.request.log.list (in pan_sign)</field>
+        <field name="model">sign.oca.request.log</field>
+        <field name="inherit_id" ref="sign_oca.sign_oca_request_log_tree_view" />
+        <field name="arch" type="xml">
+            <field name="signer_id" position="after">
+                <field name="pan_note" />
+                <field name="ip" />
+                <field name="pan_user_agent" optional="hide" />
+                <field name="pan_latitude" optional="hide" />
+                <field name="pan_longitude" optional="hide" />
+                <field name="pan_hash" optional="hide" />
+            </field>
+        </field>
+    </record>
+</odoo>

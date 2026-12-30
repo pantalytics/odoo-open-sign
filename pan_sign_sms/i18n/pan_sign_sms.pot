@@ -1,0 +1,276 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pan_sign_sms
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261223\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-27 08:24+0000\n"
+"PO-Revision-Date: 2026-12-27 08:24+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: pan_sign_sms
+#. odoo-python
+#: code:addons/pan_sign_sms/models/pan_sign_auth_sms.py:0
+msgid ""
+"%(code)s is your code to sign %(document)s for %(company)s. It works for "
+"%(minutes)s minutes. Do not give it to anyone."
+msgstr ""
+
+#. module: pan_sign_sms
+#. odoo-python
+#: code:addons/pan_sign_sms/models/pan_sign_auth_sms.py:0
+msgid ""
+"%(signer)s gets a code by SMS, but has no phone number that works. Fill it "
+"in on the contact."
+msgstr ""
+
+#. module: pan_sign_sms
+#. odoo-python
+#: code:addons/pan_sign_sms/models/pan_sign_auth_sms.py:0
+msgid ""
+"%(signer)s wants to sign %(document)s and has to wait: the code by SMS could"
+" not be sent. Once that is solved they can try again with the same link."
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_log__action
+msgid "Action"
+msgstr ""
+
+#. module: pan_sign_sms
+#. odoo-javascript
+#: code:addons/pan_sign_sms/static/src/sms_step.xml:0
+msgid "Cancel"
+msgstr ""
+
+#. module: pan_sign_sms
+#. odoo-javascript
+#: code:addons/pan_sign_sms/static/src/sms_step.xml:0
+msgid "Code"
+msgstr ""
+
+#. module: pan_sign_sms
+#. odoo-javascript
+#: code:addons/pan_sign_sms/static/src/sms_step.xml:0
+#: model:ir.model.fields.selection,name:pan_sign_sms.selection__pan_sign_send_signer__pan_extra_auth__sms
+#: model:ir.model.fields.selection,name:pan_sign_sms.selection__sign_oca_request_signer__pan_extra_auth__sms
+#: model:ir.model.fields.selection,name:pan_sign_sms.selection__sign_oca_role__pan_extra_auth__sms
+#: model:ir.model.fields.selection,name:pan_sign_sms.selection__sign_oca_template_generate_signer__pan_extra_auth__sms
+msgid "Code by SMS"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model,name:pan_sign_sms.model_pan_sign_auth_sms
+msgid "Code by SMS before signing"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model.fields.selection,name:pan_sign_sms.selection__sign_oca_request_log__action__pan_sms_confirmed
+msgid "Code by SMS confirmed"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model.fields.selection,name:pan_sign_sms.selection__sign_oca_request_log__action__pan_sms_failed
+msgid "Code by SMS not sent"
+msgstr ""
+
+#. module: pan_sign_sms
+#. odoo-python
+#: code:addons/pan_sign_sms/models/pan_sign_auth_sms.py:0
+msgid "Code by SMS not sent: %s"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_signer__pan_sms_number
+msgid "Code goes to"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model.fields.selection,name:pan_sign_sms.selection__sign_oca_request_log__action__pan_sms_sent
+msgid "Code sent by SMS"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model.fields,field_description:pan_sign_sms.field_pan_sign_auth_sms__display_name
+#: model:ir.model.fields,field_description:pan_sign_sms.field_pan_sign_send_signer__display_name
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request__display_name
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_log__display_name
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_signer__display_name
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_role__display_name
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_template_generate_signer__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model.fields,field_description:pan_sign_sms.field_pan_sign_send_signer__pan_extra_auth
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_signer__pan_extra_auth
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_role__pan_extra_auth
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_template_generate_signer__pan_extra_auth
+msgid "Extra step"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model.fields,field_description:pan_sign_sms.field_pan_sign_auth_sms__id
+#: model:ir.model.fields,field_description:pan_sign_sms.field_pan_sign_send_signer__id
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request__id
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_log__id
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_signer__id
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_role__id
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_template_generate_signer__id
+msgid "ID"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model,name:pan_sign_sms.model_sign_oca_request_log
+msgid "Log access and edition on requests"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_signer__pan_sms_code_hash
+msgid "Pan Sms Code Hash"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_signer__pan_sms_sent_on
+msgid "Pan Sms Sent On"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request_signer__pan_sms_tries
+msgid "Pan Sms Tries"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model.fields,field_description:pan_sign_sms.field_sign_oca_request__pan_sms_waiting
+msgid "Pan Sms Waiting"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model.fields.selection,name:pan_sign_sms.selection__sign_oca_request_log__action__pan_sms_number
+msgid "Phone number changed"
+msgstr ""
+
+#. module: pan_sign_sms
+#. odoo-javascript
+#: code:addons/pan_sign_sms/static/src/sms_step.xml:0
+msgid "Send a new code"
+msgstr ""
+
+#. module: pan_sign_sms
+#. odoo-javascript
+#: code:addons/pan_sign_sms/static/src/sms_step.xml:0
+msgid "Sign"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model,name:pan_sign_sms.model_sign_oca_request
+msgid "Sign Request"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model,name:pan_sign_sms.model_sign_oca_request_signer
+msgid "Sign Request Value"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model,name:pan_sign_sms.model_sign_oca_role
+msgid "Sign Role"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model,name:pan_sign_sms.model_sign_oca_template_generate_signer
+msgid "Signature request signers"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model,name:pan_sign_sms.model_pan_sign_send_signer
+msgid "Signer to invite"
+msgstr ""
+
+#. module: pan_sign_sms
+#. odoo-python
+#: code:addons/pan_sign_sms/models/pan_sign_auth_sms.py:0
+msgid ""
+"The code could not be sent, so you cannot sign yet. %(sender)s has been "
+"told."
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model.fields,help:pan_sign_sms.field_sign_oca_request_signer__pan_sms_number
+msgid "The phone number of the contact when the request was sent."
+msgstr ""
+
+#. module: pan_sign_sms
+#. odoo-python
+#: code:addons/pan_sign_sms/models/pan_sign_auth_sms.py:0
+msgid "This code does not work any more. Send a new one."
+msgstr ""
+
+#. module: pan_sign_sms
+#. odoo-python
+#: code:addons/pan_sign_sms/models/pan_sign_auth_sms.py:0
+msgid "This is not the code."
+msgstr ""
+
+#. module: pan_sign_sms
+#. odoo-python
+#: code:addons/pan_sign_sms/models/pan_sign_auth_sms.py:0
+msgid "This is not the code. Send a new one to try again."
+msgstr ""
+
+#. module: pan_sign_sms
+#. odoo-python
+#: code:addons/pan_sign_sms/models/sign_oca_request.py:0
+msgid "This request is closed."
+msgstr ""
+
+#. module: pan_sign_sms
+#. odoo-javascript
+#: code:addons/pan_sign_sms/static/src/sms_step.xml:0
+msgid "Type the code sent to"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model_terms:ir.ui.view,arch_db:pan_sign_sms.sign_oca_request_form_view
+msgid "Use New Number"
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model.fields,help:pan_sign_sms.field_sign_oca_role__pan_extra_auth
+msgid ""
+"What a signer with this role shows next to the link in the mail. Who sends "
+"can ask it of others too, but not leave it out here."
+msgstr ""
+
+#. module: pan_sign_sms
+#: model:ir.model.fields,help:pan_sign_sms.field_pan_sign_send_signer__pan_extra_auth
+#: model:ir.model.fields,help:pan_sign_sms.field_sign_oca_request_signer__pan_extra_auth
+#: model:ir.model.fields,help:pan_sign_sms.field_sign_oca_template_generate_signer__pan_extra_auth
+msgid "What this signer shows next to the link in the mail."
+msgstr ""
+
+#. module: pan_sign_sms
+#. odoo-python
+#: code:addons/pan_sign_sms/models/pan_sign_auth_sms.py:0
+msgid "You asked for too many codes. Try again in an hour."
+msgstr ""
+
+#. module: pan_sign_sms
+#. odoo-python
+#: code:addons/pan_sign_sms/models/pan_sign_auth_sms.py:0
+msgid "You asked for too many codes. Try again tomorrow."
+msgstr ""
+
+#. module: pan_sign_sms
+#. odoo-python
+#: code:addons/pan_sign_sms/models/pan_sign_auth_sms.py:0
+msgid ""
+"code by SMS to %(number)s, sent %(sent)s UTC, confirmed %(confirmed)s UTC"
+msgstr ""

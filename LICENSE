@@ -1,0 +1,9 @@
+SPDX-License-Identifier: LGPL-3.0-or-later
+
+The modules in this repository (pan_sign, pan_sign_sale) are licensed under
+the GNU Lesser General Public License, version 3 or later:
+https://www.gnu.org/licenses/lgpl-3.0.txt
+
+They depend on sign_oca (https://github.com/OCA/sign), which is licensed under
+the GNU Affero General Public License, version 3 or later. sign_oca is not part
+of this repository; it is installed next to these modules.

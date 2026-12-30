@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-name="pan_sign.SignersField">
+        <div class="d-flex flex-wrap gap-1">
+            <span
+                t-foreach="signers"
+                t-as="signer"
+                t-key="signer.id"
+                class="o_pan_sign_signer badge rounded-pill text-bg-light border fw-normal"
+                t-att-title="signer.label"
+            >
+                <i class="fa fa-fw" t-att-class="signer.icon" role="img" t-att-aria-label="signer.label" />
+                <span t-esc="signer.name" />
+            </span>
+        </div>
+    </t>
+    <t t-name="pan_sign.SendMenuItem">
+        <DropdownItem class="'o_pan_sign_send_record'" onSelected.bind="send">
+            <i class="fa fa-fw fa-pencil-square-o me-1" />Request Signature
+        </DropdownItem>
+    </t>
+</templates>

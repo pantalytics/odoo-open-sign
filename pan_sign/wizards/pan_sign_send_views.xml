@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="pan_sign_send_form" model="ir.ui.view">
+        <field name="name">pan.sign.send.form</field>
+        <field name="model">pan.sign.send</field>
+        <field name="arch" type="xml">
+            <form string="Send for signature">
+                <field name="res_model" invisible="1" />
+                <field name="res_id" invisible="1" />
+                <field name="has_open" invisible="1" />
+                <field name="has_template" invisible="1" />
+                <field name="is_signer" invisible="1" />
+                <group>
+                    <field name="name" />
+                    <field name="source" widget="radio" invisible="not res_model" />
+                    <field name="report_id" invisible="source != 'report'" required="source == 'report'" options="{'no_create': True}" />
+                    <field name="attachment_id" invisible="source != 'attachment'" required="source == 'attachment'" options="{'no_create': True}" />
+                    <field name="upload" filename="upload_name" options="{'accepted_file_extensions': '.pdf'}" invisible="source != 'upload'" required="source == 'upload'" />
+                    <field name="upload_name" invisible="1" />
+                    <field name="template_id" invisible="source != 'template'" required="source == 'template'" options="{'no_create': True, 'no_open': True}" />
+                    <field name="document_ids" widget="many2many_binary" options="{'accepted_file_extensions': '.pdf'}" invisible="source == 'template'" />
+                    <field name="placement" widget="radio" invisible="source == 'template'" />
+                </group>
+                <field name="signer_ids">
+                    <list editable="bottom">
+                        <field name="sequence" widget="handle" />
+                        <field name="role_id" column_invisible="parent.source != 'template'" force_save="1" />
+                        <field name="partner_id" required="1" />
+                        <field name="email" />
+                    </list>
+                </field>
+                <group>
+                    <field name="in_order" invisible="signer_ids.length &lt; 2" />
+                    <field name="cancel_open" invisible="not has_open or source != 'report'" />
+                    <field name="message" placeholder="A note for the signers (optional)" />
+                    <field name="valid_until" />
+                    <field name="reminder_days" />
+                </group>
+                <group>
+                    <field name="scheduled_on" invisible="in_person" />
+                    <field name="cc_ids" widget="many2many_tags_email" context="{'show_email': True}" />
+                    <field name="attachment_ids" widget="many2many_binary" />
+                    <field name="in_person" invisible="scheduled_on" />
+                    <field name="may_replace" />
+                </group>
+                <footer>
+                    <button string="Send" name="action_send" type="object" class="btn-primary" data-hotkey="q" invisible="(placement == 'manual' and source != 'template') or scheduled_on" />
+                    <button string="Schedule" name="action_send" type="object" class="btn-primary" data-hotkey="q" invisible="(placement == 'manual' and source != 'template') or not scheduled_on" />
+                    <button string="Sign Now" name="action_sign_now" type="object" class="btn-secondary" invisible="(placement == 'manual' and source != 'template') or not is_signer or in_person or scheduled_on" />
+                    <button string="Continue" name="action_send" type="object" class="btn-primary" data-hotkey="q" invisible="placement != 'manual' or source == 'template'" />
+                    <button string="Discard" special="cancel" data-hotkey="x" />
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="pan_sign_send_document_action" model="ir.actions.act_window">
+        <field name="name">Send a document</field>
+        <field name="res_model">pan.sign.send</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="context">{'pan_sign_no_record': True}</field>
+    </record>
+    <data noupdate="1">
+        <record id="pan_sign_send_document_menu" model="ir.ui.menu" forcecreate="0">
+            <field name="name">Send a document</field>
+            <field name="parent_id" ref="sign_oca.sign_oca_root_menu" />
+            <field name="action" ref="pan_sign_send_document_action" />
+            <field name="sequence" eval="10" />
+        </record>
+    </data>
+</odoo>

@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <template id="portal_page">
+        <t t-call="web.layout">
+            <t t-set="html_data" t-value="{'lang': (request.env.lang or 'en_US').replace('_', '-')}" />
+            <t t-set="head">
+                <meta name="viewport" content="width=device-width, initial-scale=1" />
+                <meta name="robots" content="noindex" />
+                <t t-call-assets="oca_sign.assets_frontend_sign" t-js="false" />
+            </t>
+            <div class="container py-4 o_pan_sign_page" style="max-width: 560px">
+                <img t-attf-src="/web/binary/company_logo?company={{ company.id if company else '' }}" alt="Logo" style="max-height: 48px" class="mb-4" />
+                <t t-out="0" />
+            </div>
+        </t>
+    </template>
+    <template id="portal_signed">
+        <t t-call="pan_sign.portal_page">
+            <t t-set="document" t-value="signer.request_id" />
+            <t t-set="company" t-value="document.company_id" />
+            <t t-set="here" t-value="signer._pan_is_here()" />
+            <h2>You signed <t t-out="document.name" /></h2>
+            <t t-if="document.state == '2_signed'">
+                <p>Everyone has signed. You also get the signed document by mail.</p>
+                <t t-if="not here">
+                    <a class="btn btn-primary o_pan_sign_download" t-attf-href="/pan_sign/signed/{{ signer.id }}/{{ signer.access_token }}">Download the signed document</a>
+                    <ul t-if="document._pan_envelope()" class="list-unstyled mt-3 o_pan_sign_parts">
+                        <li t-foreach="document._pan_envelope()" t-as="part" class="mb-2">
+                            <a t-attf-href="/pan_sign/signed/{{ signer.id }}/{{ signer.access_token }}/{{ part.id }}"><i class="fa fa-download me-2" /><t t-out="part.name" /></a>
+                        </li>
+                    </ul>
+                </t>
+            </t>
+            <p t-elif="document.state == '3_cancel'">This request was cancelled. The document is not signed by everyone.</p>
+            <p t-else="">You get the signed document by mail once everyone has signed.</p>
+            <p t-if="signer._pan_next_here()">
+                <a class="btn btn-primary o_pan_sign_next" t-attf-href="/pan_sign/in_person/{{ document.id }}">Next signatory</a>
+            </p>
+            <p t-elif="here">
+                <a class="btn btn-secondary o_pan_sign_back" t-attf-href="/odoo/sign.oca.request/{{ document.id }}">Back to Odoo</a>
+            </p>
+            <p t-if="document.pan_redirect_url and not here" class="mt-3">
+                <a class="btn btn-secondary o_pan_sign_continue" rel="noreferrer noopener" t-att-href="document.pan_redirect_url">Continue</a>
+            </p>
+        </t>
+    </template>
+    <template id="portal_in_person">
+        <t t-call="pan_sign.portal_page">
+            <t t-set="company" t-value="document.company_id" />
+            <h2 t-out="document.name" />
+            <t t-if="document.state == '2_signed'">
+                <p>Everyone has signed.</p>
+            </t>
+            <t t-elif="document.state != '0_sent' or document._pan_is_expired() or document._pan_stopped()">
+                <p>This document can no longer be signed.</p>
+            </t>
+            <t t-else="">
+                <p>Next signatory</p>
+                <form t-foreach="document._pan_unsigned()" t-as="signer" method="post" class="mb-2" t-attf-action="/pan_sign/in_person/{{ document.id }}/{{ signer.id }}">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()" />
+                    <button type="submit" class="btn btn-primary btn-lg w-100 o_pan_sign_hand_over text-truncate"><t t-out="signer.partner_id.name" /> signs</button>
+                </form>
+            </t>
+            <a class="btn btn-secondary mt-3 o_pan_sign_back" t-attf-href="/odoo/sign.oca.request/{{ document.id }}">Back to Odoo</a>
+        </t>
+    </template>
+    <template id="portal_closed">
+        <t t-call="pan_sign.portal_page">
+            <t t-set="company" t-value="signer.request_id.company_id if signer else None" />
+            <t t-if="signer">
+                <t t-set="document" t-value="signer.request_id" />
+                <t t-set="waiting" t-value="document.state == '0_sent' and not document._pan_is_expired() and not signer._pan_is_turn()" />
+                <t t-set="stopped" t-value="not waiting and not document._pan_is_expired() and document._pan_stopped()" />
+                <h2 t-out="document.name" />
+                <p t-if="signer.pan_refused_on">You refused to sign this document. <t t-out="document.user_id.name" /> has been told.</p>
+                <p t-elif="waiting">It is not your turn yet. You get a mail when it is.</p>
+                <p t-elif="document._pan_is_expired()">This document could be signed until <t t-out="document.pan_valid_until" t-options="{'widget': 'date'}" />.</p>
+                <p t-elif="stopped" t-out="stopped" />
+                <p t-else="">This document can no longer be signed.</p>
+                <p t-if="not signer.pan_refused_on and not waiting">Contact <t t-out="document.user_id.name" /> if you still want to sign.</p>
+            </t>
+            <t t-else="">
+                <h2>This link does not work</h2>
+                <p>Open the link in the last mail you got about this document.</p>
+            </t>
+        </t>
+    </template>
+    <template id="portal_share">
+        <t t-call="web.frontend_layout">
+            <t t-set="html_data" t-value="{'lang': (request.env.lang or 'en_US').replace('_', '-')}" />
+            <t t-set="title" t-value="share.template_id.name if share else None" />
+            <t t-set="no_header" t-value="True" />
+            <t t-set="no_footer" t-value="True" />
+            <t t-set="no_livechat" t-value="True" />
+            <div class="container py-4 o_pan_sign_page o_pan_sign_share" style="max-width: 560px">
+                <img t-attf-src="/web/binary/company_logo?company={{ share.company_id.id if share else '' }}" alt="Logo" style="max-height: 48px" class="mb-4" />
+                <t t-if="not share or not share.template_id">
+                    <h2>This link does not work</h2>
+                </t>
+                <t t-elif="sent">
+                    <h2>Look in your mail</h2>
+                    <p>Your own link to sign <strong t-out="share.template_id.name" /> is on its way. Open it to read and sign the document.</p>
+                </t>
+                <t t-elif="share.state != 'open'">
+                    <h2 t-out="share.template_id.name" />
+                    <p>This link is not in use any more.</p>
+                </t>
+                <t t-else="">
+                    <h2 t-out="share.template_id.name" />
+                    <p><t t-out="share.company_id.name" /> asks for your signature. The document comes by mail.</p>
+                    <div t-if="error" class="alert alert-danger" role="alert" t-out="error" />
+                    <form method="post" data-captcha="pan_sign_share" t-attf-action="/pan_sign/share/{{ share.id }}/{{ share.access_token }}">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()" />
+                        <div class="mb-3">
+                            <label for="name" class="form-label">Name</label>
+                            <input id="name" name="name" class="form-control" required="required" maxlength="100" autocomplete="name" t-att-value="name" />
+                        </div>
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email</label>
+                            <input id="email" name="email" type="email" class="form-control" required="required" maxlength="254" autocomplete="email" t-att-value="email" />
+                        </div>
+                        <button type="submit" class="btn btn-primary">Send me the document</button>
+                    </form>
+                </t>
+            </div>
+        </t>
+    </template>
+    <template id="mail_share">
+        <div style="margin: 0; padding: 0;">
+            <p>Hello,</p>
+            <p>This address was filled in on a page of <t t-out="request.company_id.name" />.</p>
+            <p>Document to sign: <strong t-out="request.name" /></p>
+            <p style="margin: 24px 0;">
+                <a t-att-href="link" style="padding: 10px 18px; border-radius: 4px; background-color: #5b58d8; color: #ffffff; text-decoration: none;">Review and sign</a>
+            </p>
+            <p style="color: #6b7280; font-size: 12px;">Was it not you? Then you can ignore this mail. This link is personal: do not forward it.</p>
+        </div>
+    </template>
+    <template id="portal_refuse">
+        <t t-call="pan_sign.portal_page">
+            <t t-set="company" t-value="signer.request_id.company_id" />
+            <h2>Refuse to sign</h2>
+            <p t-out="signer.request_id.name" />
+            <form method="post" t-attf-action="/pan_sign/refuse/{{ signer.id }}/{{ signer._pan_token() }}">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()" />
+                <label for="reason" class="form-label">Reason</label>
+                <textarea id="reason" name="reason" class="form-control mb-3" rows="4" maxlength="1000" />
+                <button type="submit" class="btn btn-primary">Refuse</button>
+                <a class="btn btn-secondary ms-2" t-att-href="signer._pan_url()">Back</a>
+            </form>
+        </t>
+    </template>
+</odoo>

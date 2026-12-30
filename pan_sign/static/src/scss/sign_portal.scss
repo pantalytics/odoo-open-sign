@@ -1,0 +1,22 @@
+.o_portal_sign_document_body {
+    .o_sign_oca_footer {
+        background-color: $white;
+        border-top: 1px solid $border-color;
+    }
+    .o_logo img {
+        max-width: 180px;
+        max-height: 48px;
+    }
+    @media (max-width: 767px) {
+        .o_logo img {
+            max-width: 88px;
+            max-height: 32px;
+        }
+        header .container-fluid {
+            padding: 4px 12px;
+        }
+        .o_pan_sign_refuse {
+            padding-right: 0;
+        }
+    }
+}

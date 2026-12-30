@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.form (in pan_sign)</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="sign_oca.res_config_settings_view_form" />
+        <field name="arch" type="xml">
+            <!-- Not for what is sent here: every signer gets the signed document. -->
+            <xpath expr="//field[@name='sign_oca_send_sign_request_copy']/.." position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+            <xpath expr="//block[@id='sign_oca_requests']" position="inside">
+                <setting class="col-xs-12 col-md-6 o_setting_box" company_dependent="1" help="A line below the invitation to sign.">
+                    <field name="pan_sign_terms" />
+                    <div class="content-group" invisible="not pan_sign_terms">
+                        <field name="pan_sign_terms_text" class="d-block" placeholder="Our terms and conditions apply." />
+                        <field name="pan_sign_terms_url" class="d-block" placeholder="https://" />
+                    </div>
+                </setting>
+            </xpath>
+            <xpath expr="//block[@id='sign_oca_requests']" position="after">
+                <block id="pan_sign_documents" title="Signed Documents">
+                    <setting id="pan_signature_frame" company_dependent="1" help="Around each signature on the finished PDF, with the start of its hash">
+                        <field name="pan_signature_frame" />
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>

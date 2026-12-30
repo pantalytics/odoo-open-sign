@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-name="pan_sign.field_textarea">
+        <textarea
+            class="o_pan_sign_input"
+            tabindex="-1"
+            t-att-placeholder="item.placeholder || item.name"
+            t-att-aria-label="item.name"
+        />
+    </t>
+    <t t-name="pan_sign.field_selection">
+        <select class="o_pan_sign_input" tabindex="-1" t-att-aria-label="item.name">
+            <option value="" t-out="item.placeholder || item.name" />
+            <t t-foreach="item.pan_options || []" t-as="option" t-key="option">
+                <option t-att-value="option" t-out="option" />
+            </t>
+        </select>
+    </t>
+    <t t-name="pan_sign.field_radio">
+        <input
+            type="radio"
+            class="o_pan_sign_radio"
+            tabindex="-1"
+            t-att-name="'pan_' + item.pan_group"
+            t-att-aria-label="item.name"
+        />
+    </t>
+    <t t-name="pan_sign.field_strikethrough">
+        <button
+            type="button"
+            class="o_pan_sign_strike"
+            tabindex="-1"
+            t-att-aria-label="item.name"
+            t-att-title="item.pan_tip || item.name"
+        />
+    </t>
+    <t t-name="pan_sign.field_stamp">
+        <div class="o_pan_sign_stamp" role="button" t-att-aria-label="item.name">
+            <img t-if="picture" t-att-src="item.value" alt="" />
+            <span t-elif="item.value" class="o_pan_sign_value" t-out="item.value" />
+            <span t-else="" class="o_pan_sign_empty" t-out="item.placeholder || item.name" />
+        </div>
+    </t>
+    <t t-name="pan_sign.StampWindow">
+        <Dialog title.translate="Stamp" size="'md'">
+            <div class="o_pan_sign_stamp_window">
+                <t t-if="state.image">
+                    <img
+                        class="d-block mx-auto mw-100 border"
+                        style="max-height: 200px"
+                        t-att-src="state.image"
+                        alt="Stamp"
+                    />
+                </t>
+                <t t-else="">
+                    <label class="form-label" for="pan_sign_stamp_text">Company details</label>
+                    <textarea
+                        id="pan_sign_stamp_text"
+                        class="form-control"
+                        rows="6"
+                        t-model="state.text"
+                    />
+                </t>
+                <div class="d-flex gap-2 mt-3">
+                    <label class="btn btn-secondary mb-0">
+                        Upload an Image
+                        <input
+                            type="file"
+                            accept="image/*"
+                            class="d-none"
+                            t-on-change="onFile"
+                        />
+                    </label>
+                    <button
+                        t-if="state.image"
+                        type="button"
+                        class="btn btn-secondary"
+                        t-on-click="() => (this.state.image = false)"
+                    >Type</button>
+                </div>
+                <div t-if="state.invalid" class="alert alert-danger mt-3 mb-0" role="alert">
+                    This file is not an image.
+                </div>
+            </div>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary" t-att-disabled="isEmpty" t-on-click="onConfirm">Stamp</button>
+                <button class="btn btn-secondary" t-on-click="props.close">Cancel</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

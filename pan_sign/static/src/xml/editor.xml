@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-inherit="sign_oca.SignOcaConfigure" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('alert')]" position="replace">
+            <div class="o_pan_editor_bar d-flex flex-wrap align-items-center gap-1 px-3 py-2 border-bottom">
+                <select
+                    class="o_pan_editor_role form-select form-select-sm w-auto me-2"
+                    aria-label="Filled in by"
+                    t-model="pan.role"
+                >
+                    <t t-foreach="info.roles" t-as="role" t-key="role.id">
+                        <option t-att-value="role.id" t-out="role.name" />
+                    </t>
+                </select>
+                <t t-foreach="panTypes" t-as="entry" t-key="entry_index">
+                    <button
+                        type="button"
+                        class="o_pan_editor_type btn btn-sm btn-light"
+                        t-att-class="{active: pan.placing and pan.placing.key === (entry.type.id + '' + entry.everyPage)}"
+                        t-on-click="() => this.panPlaceNext(entry.type, entry.everyPage)"
+                        t-out="entry.name"
+                    />
+                </t>
+                <div class="btn-group ms-auto" role="group">
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-secondary fa fa-clone"
+                        aria-label="Duplicate"
+                        data-tooltip="Duplicate"
+                        t-att-disabled="!pan.selected.length"
+                        t-on-click="() => this.panDuplicate()"
+                    />
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-secondary fa fa-copy"
+                        aria-label="Copy"
+                        data-tooltip="Copy"
+                        t-att-disabled="!pan.selected.length"
+                        t-on-click="() => this.panCopy()"
+                    />
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-secondary fa fa-paste"
+                        aria-label="Paste"
+                        data-tooltip="Paste"
+                        t-att-disabled="!pan.copied.length"
+                        t-on-click="() => this.panPaste()"
+                    />
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-secondary fa fa-trash"
+                        aria-label="Delete"
+                        data-tooltip="Delete"
+                        t-att-disabled="!pan.selected.length"
+                        t-on-click="() => this.panRemove([...pan.selected])"
+                    />
+                </div>
+            </div>
+        </xpath>
+    </t>
+    <t t-inherit="sign_oca.sign_iframe_field_configure" t-inherit-mode="extension">
+        <xpath expr="//span[hasclass('o_sign_oca_draggable')]" position="attributes">
+            <attribute name="aria-label">Move</attribute>
+            <attribute name="title" />
+        </xpath>
+        <xpath expr="//div[@t-attf-data-field]" position="attributes">
+            <attribute name="t-attf-data-field" />
+            <attribute name="t-att-data-field">id</attribute>
+        </xpath>
+    </t>
+    <t t-name="pan_sign.editor_menu">
+        <div
+            class="o_sign_oca_context_menu o_pan_menu"
+            t-attf-style="top: #{y}%; left: #{x}%;"
+        >
+            <div
+                t-foreach="entries"
+                t-as="entry"
+                t-key="entry_index"
+                class="o_sign_oca_context_menu_item"
+                t-att-data-entry="entry_index"
+                t-out="entry.name"
+            />
+        </div>
+    </t>
+    <t t-name="pan_sign.FieldWindow">
+        <Dialog title="props.item.name" size="'md'">
+            <div class="o_pan_field_window d-flex flex-column gap-3">
+                <div>
+                    <label class="form-label" for="pan_field_role">Filled in by</label>
+                    <select id="pan_field_role" class="form-select" t-model="state.role_id">
+                        <t t-foreach="props.roles" t-as="role" t-key="role.id">
+                            <option t-att-value="role.id" t-out="role.name" />
+                        </t>
+                    </select>
+                </div>
+                <div t-if="shows.options">
+                    <label class="form-label" for="pan_field_options">Options</label>
+                    <textarea
+                        id="pan_field_options"
+                        class="form-control"
+                        rows="4"
+                        placeholder="One per line"
+                        t-model="state.pan_options"
+                    />
+                </div>
+                <div t-if="shows.placeholder">
+                    <label class="form-label" for="pan_field_placeholder">Placeholder</label>
+                    <input
+                        id="pan_field_placeholder"
+                        class="form-control"
+                        type="text"
+                        t-att-placeholder="props.item.name"
+                        t-model="state.placeholder"
+                    />
+                </div>
+                <div t-if="shows.align">
+                    <span class="form-label d-block">Text alignment</span>
+                    <div class="btn-group" role="group" aria-label="Text alignment">
+                        <button
+                            t-foreach="aligns"
+                            t-as="align"
+                            t-key="align[0]"
+                            type="button"
+                            class="btn btn-secondary"
+                            t-att-class="{active: state.pan_align === align[0]}"
+                            t-att-aria-label="align[2]"
+                            t-att-aria-pressed="state.pan_align === align[0] ? 'true' : 'false'"
+                            t-on-click="() => (this.state.pan_align = align[0])"
+                        ><i t-attf-class="fa {{align[1]}}" /></button>
+                    </div>
+                </div>
+                <div t-if="shows.required or shows.readOnly" class="d-flex gap-4">
+                    <div t-if="shows.required" class="form-check">
+                        <input
+                            id="pan_field_required"
+                            class="form-check-input"
+                            type="checkbox"
+                            t-model="state.required"
+                        />
+                        <label class="form-check-label" for="pan_field_required">Required</label>
+                    </div>
+                    <div t-if="shows.readOnly" class="form-check">
+                        <input
+                            id="pan_field_read_only"
+                            class="form-check-input"
+                            type="checkbox"
+                            t-model="state.pan_read_only"
+                        />
+                        <label class="form-check-label" for="pan_field_read_only">Read only</label>
+                    </div>
+                </div>
+            </div>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary" t-on-click="onSave">Save</button>
+                <button
+                    t-if="shows.choice"
+                    class="btn btn-secondary"
+                    t-on-click="() => this.then(props.addOption)"
+                >Add an Option</button>
+                <button
+                    t-else=""
+                    class="btn btn-secondary"
+                    t-on-click="() => this.then(props.duplicate)"
+                >Duplicate</button>
+                <button
+                    t-if="shows.initial"
+                    class="btn btn-secondary"
+                    t-on-click="() => this.then(props.everyPage)"
+                >On Every Page</button>
+                <button class="btn btn-secondary" t-on-click="onRemove">Delete</button>
+                <button class="btn btn-secondary" t-on-click="props.close">Cancel</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>
